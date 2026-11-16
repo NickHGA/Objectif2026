@@ -26,3 +26,6 @@ dist-ssr
 # Vite
 # typescript
 *.tsbuildinfo
+
+# Archives & Audits
+*.zip

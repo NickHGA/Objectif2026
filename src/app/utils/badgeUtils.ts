@@ -285,3 +285,6 @@ export const checkNewBadges = (
 export const getBadgeDefinition = (type: Badge['type']): BadgeDefinition | undefined => {
   return BADGE_DEFINITIONS.find(b => b.type === type);
 };
+
+export const checkNewBadgesGoals = checkNewBadges;
+
