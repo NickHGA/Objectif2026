@@ -699,9 +699,12 @@ export function applyCompleteSession(
   session: Session
 ): { updatedStorage: StorageVersioned; actionId: string } {
   const nowIso = new Date().toISOString();
-  const actionId = generateActionOccurrenceId('session', session.id);
-
   const existingSessionIndex = storage.sessions.findIndex(s => s.id === session.id);
+  // P1-06 (même principe que A1) : une session = une occurrence. Réenregistrer la même session
+  // réutilise son actionId ; la contribution n'est donc jamais comptée deux fois.
+  const actionId =
+    (existingSessionIndex >= 0 ? storage.sessions[existingSessionIndex].lastActionId : undefined) ||
+    generateActionOccurrenceId('session', session.id);
   const sessionToSave: Session = {
     ...session,
     lastActionId: actionId
