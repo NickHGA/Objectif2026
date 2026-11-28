@@ -29,3 +29,6 @@ dist-ssr
 
 # Archives & Audits
 *.zip
+
+# Claude Code (worktrees d'agents, réglages locaux)
+.claude/
