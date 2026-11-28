@@ -12,6 +12,7 @@ export interface Session {
   content?: SessionContent;
   notes?: string;
   score?: number;
+  lastActionId?: string;
 }
 
 export interface SessionContent {

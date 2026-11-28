@@ -1,4 +1,4 @@
-import { StorageVersioned } from './types';
+import { StorageVersioned, StorageVersionedV2 } from './types';
 import { Domain } from '../types/domain';
 import { Goal } from '../types/goals';
 import { Habit, HabitLog } from '../types/habits';
@@ -20,9 +20,43 @@ function mapCategoryToDomain(cat?: string): Domain {
   }
 }
 
-export function migrateV1ToV2(v1Data: any): StorageVersioned {
+export function createInitialStorageV2(): StorageVersionedV2 {
+  return {
+    version: 2,
+    lastMigration: new Date().toISOString(),
+    goals: [],
+    habits: [],
+    habitLogs: [],
+    tasks: [],
+    skills: [],
+    learningPath: null,
+    missions: [],
+    missionAttempts: [],
+    sessions: [],
+    projects: [],
+    journalEntries: [],
+    xpEvents: [],
+    badges: [],
+    settings: {
+      theme: 'dark-default',
+      notifications: false,
+      notificationTime: null,
+      showOnboarding: false,
+    },
+    legacy: undefined,
+    migration: {
+      version: 2,
+      timestamp: new Date().toISOString(),
+      goalsMigrated: 0,
+      badgesPreserved: 0,
+      settingsMigrated: true,
+    },
+  };
+}
+
+export function migrateV1ToV2(v1Data: any): StorageVersionedV2 {
   if (!v1Data || typeof v1Data !== 'object') {
-    return createInitialStorage();
+    return createInitialStorageV2();
   }
 
   const v1Activities = Array.isArray(v1Data.activities) ? v1Data.activities : [];
@@ -280,7 +314,7 @@ export function createInitialStorage(): StorageVersioned {
   ];
 
   return {
-    version: 2,
+    version: 3,
     lastMigration: new Date().toISOString(),
     goals: [defaultGoal],
     habits: defaultHabits,
@@ -325,6 +359,15 @@ export function createInitialStorage(): StorageVersioned {
         description: 'L\'ascension a commencé !',
       },
     ],
+    // Quêtes AURA V3
+    quests: [],
+    archivedQuests: [],
+    questAllocations: [],
+    cosmeticsInventory: {
+      auraShards: 0,
+      unlockedCosmeticIds: [],
+      equipped: {},
+    },
     settings: {
       theme: 'dark-default',
       notifications: false,
@@ -332,11 +375,86 @@ export function createInitialStorage(): StorageVersioned {
       showOnboarding: false,
     },
     migration: {
-      version: 2,
+      version: 3,
       timestamp: new Date().toISOString(),
       goalsMigrated: 1,
       badgesPreserved: 1,
       settingsMigrated: true,
+      questsMigrated: 0,
     },
   };
+}
+
+/**
+ * Migration explicite, typée et non destructive de V2 vers V3.
+ * 
+ * Exigences respectées :
+ * - Type d'entrée strict `StorageVersionedV2`.
+ * - Pas de cast forcé `(v2 as any)` ni de propagation aveugle `...v2`.
+ * - Préservation intégrale des données sources et des XPEvents existants.
+ * - Aucune altération rétroactive des anciens XPEvents ambigus.
+ * - Initialisation propre des nouvelles collections (quests, archivedQuests, questAllocations, cosmeticsInventory).
+ * - Timestamp de migration unique et stable.
+ * - Idempotence : si un document V3 valide est passé, il est retourné sans modification.
+ */
+export function migrateV2ToV3(
+  v2: StorageVersionedV2,
+  migrationTimestamp: string = new Date().toISOString()
+): StorageVersioned {
+  // Idempotence : si l'objet est déjà en version 3
+  if ((v2 as unknown as StorageVersioned).version === 3) {
+    return v2 as unknown as StorageVersioned;
+  }
+
+  const v3: StorageVersioned = {
+    version: 3,
+    lastMigration: migrationTimestamp,
+
+    // Copie explicite champ par champ des sources de vérité V2
+    goals: Array.isArray(v2.goals) ? v2.goals.map(g => ({ ...g })) : [],
+    habits: Array.isArray(v2.habits) ? v2.habits.map(h => ({ ...h })) : [],
+    habitLogs: Array.isArray(v2.habitLogs) ? v2.habitLogs.map(l => ({ ...l })) : [],
+    tasks: Array.isArray(v2.tasks) ? v2.tasks.map(t => ({ ...t })) : [],
+    skills: Array.isArray(v2.skills) ? v2.skills.map(s => ({ ...s })) : [],
+    learningPath: v2.learningPath !== undefined ? v2.learningPath : null,
+    missions: Array.isArray(v2.missions) ? v2.missions.map(m => ({ ...m })) : [],
+    missionAttempts: Array.isArray(v2.missionAttempts) ? v2.missionAttempts.map(a => ({ ...a })) : [],
+    sessions: Array.isArray(v2.sessions) ? v2.sessions.map(s => ({ ...s })) : [],
+    projects: Array.isArray(v2.projects) ? v2.projects.map(p => ({ ...p })) : [],
+    journalEntries: Array.isArray(v2.journalEntries) ? v2.journalEntries.map(j => ({ ...j })) : [],
+    
+    // Préservation intégrale des XPEvents (sans reclassification rétroactive)
+    xpEvents: Array.isArray(v2.xpEvents) ? v2.xpEvents.map(e => ({ ...e })) : [],
+    badges: Array.isArray(v2.badges) ? v2.badges.map(b => ({ ...b })) : [],
+    
+    // Nouvelles collections officielles V3
+    quests: [],
+    archivedQuests: [],
+    questAllocations: [],
+    cosmeticsInventory: {
+      auraShards: 0,
+      unlockedCosmeticIds: [],
+      equipped: {},
+    },
+
+    settings: v2.settings ? { ...v2.settings } : {
+      theme: 'dark-default',
+      notifications: false,
+      notificationTime: null,
+      showOnboarding: false,
+    },
+
+    legacy: v2.legacy ? { ...v2.legacy } : undefined,
+
+    migration: {
+      version: 3,
+      timestamp: migrationTimestamp,
+      goalsMigrated: v2.migration?.goalsMigrated ?? 0,
+      badgesPreserved: v2.migration?.badgesPreserved ?? 0,
+      settingsMigrated: v2.migration?.settingsMigrated ?? true,
+      questsMigrated: 0,
+    },
+  };
+
+  return v3;
 }

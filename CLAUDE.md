@@ -1,0 +1,83 @@
+# AURA V3 — règles permanentes du projet
+
+Application de productivité gamifiée (univers Solo Leveling / Dark Fantasy / RPG).
+Roadmap et prompts de missions : document « AURA V3 — Master Roadmap ».
+Bilan de référence des tests : `docs/TEST_BASELINE.md`.
+
+## Stack et architecture
+
+- React 18, TypeScript, Vite 6, Tailwind CSS 4, Framer Motion, Radix UI, Lucide, Recharts, date-fns.
+- Persistance LocalStorage, clé `objectif2026-v2`, stockage versionné V3 (`src/app/storage/`).
+- Toute mutation passe par `setStorage` (`storage/useLocalStorage.ts`) → `executeStorageMutation` (`storage/storageTransaction.ts`) : Web Locks, relecture disque, validation structure + invariants avant écriture, mise à jour React seulement après succès disque.
+- Moteurs à préserver (aucune refonte sans défaut démontré) :
+  - `utils/questContributionEngine.ts` — contributions par occurrence physique ;
+  - `utils/kuhnMatching.ts` — allocation XP hybride Kuhn + Branch and Bound ;
+  - `utils/questClaimEngine.ts` — persistance des allocations et réclamation ;
+  - `utils/questValidation.ts`, `utils/xpClassifier.ts`, `utils/actionIdentity.ts`.
+- Composants visuels : `components/system/*` (SystemPanel, Card, Button, Badge, Progress, Divider, Tooltip, Modal).
+
+## Commandes
+
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 12 échecs connus listés dans `docs/TEST_BASELINE.md` ; tout autre échec est une régression.
+- `npm run typecheck` — `tsc --noEmit`.
+- `npm run build` — `vite build`.
+
+## Règles métier validées (ne pas modifier sans accord explicite)
+
+### Quêtes
+- AURA propose, le joueur accepte explicitement. Aucune quête proposée ne devient active automatiquement.
+- Statuts : `proposed`, `active`, `ready_to_claim`, `claimed`, `expired`, `declined`.
+- `declined` (A3) : refus du joueur, uniquement depuis `proposed` ; aucune XP, aucun ÉA, aucun objet, aucun malus ; trace conservée ; jamais appliqué à une quête acceptée.
+- Une proposition refusée n'est pas reproposée dans le même cycle de génération : jour local pour les quotidiennes ; semaine ISO locale pour les principales (A3-b : lundi 00:00:00 → dimanche 23:59:59, fuseau du joueur, arithmétique calendaire, jamais 168 h fixes).
+- Quotidienne acceptée et inachevée : reportée au jour suivant avec le même id, la même progression, la même récompense, les mêmes critères et l'historique des contributions. Aucune duplication.
+- Propositions quotidiennes non acceptées : expirent à minuit local, y compris au chargement suivant si l'app était fermée. Les quêtes principales n'expirent pas automatiquement.
+- Le traitement calendaire ne dépend jamais uniquement d'un timer frontend.
+
+### XP et récompenses
+- XP natif crédité immédiatement à l'action. XPEvents = source de vérité de l'XP.
+- Réclamation : `bonusXP = max(0, totalAnnouncedXp - allocatedNativeXp)`. Une quête sans XP natif alloué reçoit toute sa récompense en bonus.
+- Un XPEvent finance au plus une quête. Une quête réclamée est scellée : aucun recalcul ne modifie son historique.
+- Calibration : `totalAnnouncedXp >= expectedNativeXp` (critères `xp_funded` uniquement, occurrences physiques distinctes) ; critères, récompense et snapshot figés à l'acceptation.
+- Difficulté E (facile), D (normale), C (difficile), B (épique) ; jamais de modification rétroactive d'une quête acceptée.
+
+### Occurrences, décochage (A1, A1-b, A1-c)
+- Une occurrence ne génère qu'une récompense : habitude = 15 XP une fois par habitude et par date locale ; tâche = 25 XP une fois par tâche (tâches récurrentes : clé réservée `task:<id>:<date>`, non implémentées).
+- Décocher annule l'état de validation et peut révoquer des contributions ; ne retire jamais d'XP. Recocher la même occurrence ne crédite rien.
+- Identité d'occurrence stable (même actionId) ; sa date réelle = première validation. Une réactivation de contribution ne contourne jamais la fenêtre d'éligibilité : une occurrence antérieure à l'acceptation d'une quête ne compte jamais pour elle.
+- Décocher une action ayant servi à une quête réclamée est permis ; la quête, ses contributions, ses allocations, ses XP et récompenses restent strictement inchangés ; avertissement affiché au joueur.
+- NB : au 2026-11-28, le code n'applique pas encore A1 (mission P0-02) ; l'en-tête de `actionIdentity.ts` décrit l'ancienne règle.
+
+### Économie et cosmétiques
+- Éclats d'Aura (ÉA) distincts de l'XP. Cosmétiques obtenus par quêtes et boutique, sans aucun avantage de gameplay.
+- Inventaire cosmétique séparé de `AppSettings`. Aucun achat en argent réel.
+
+### Divers
+- Aucune pénalité d'inactivité.
+- Quêtes réclamées archivées à `claimedAtUtc` + 30 × 24 h UTC ; archives conservées sans purge ; allocations historiques indépendantes de l'archivage.
+- Rangs du chasseur : E, D, C, B, A, S, LEGEND.
+
+## Précautions sur les données
+
+- Les données du joueur ne vivent que dans son navigateur : toute perte est définitive.
+- Aucune migration destructive ; toute migration est testée (V1 → V2 → V3 existantes) et précédée d'un backup.
+- Ne jamais transformer une erreur de validation en écran vide : préférer un mode dégradé et conserver les données (mission P0-05).
+- Toute nouvelle règle dans `validateStorageInvariants` s'applique aussi au chargement : vérifier qu'aucune donnée existante ne peut la violer.
+- Ne jamais avaler une erreur de mutation en silence.
+- Ne jamais supprimer ni modifier un XPEvent existant.
+
+## Méthode de travail
+
+1. Lire les fichiers concernés avant de les modifier ; lire l'existant avant de proposer une architecture.
+2. Ne pas dupliquer une fonction ou un composant existant.
+3. Ne rien supprimer ni changer une règle métier sans justification et accord.
+4. Ne jamais inventer un résultat de test ; rapporter la sortie réelle.
+5. Une fonctionnalité qui nécessite une interface n'est terminée que raccordée et utilisable par le joueur.
+6. Ne pas commencer une mission dont un prérequis n'est pas validé.
+7. Pas d'audit général ni de refactoring esthétique dans une mission ; corriger seulement les défauts démontrés dans son périmètre.
+8. Git : jamais de `git add .` aveugle ; vérifier le contenu indexé avant tout commit.
+
+## Clôture d'une mission
+
+Objectif atteint, critères d'acceptation remplis, `npm test` sans nouvel échec par rapport à la référence, `npm run typecheck` et `npm run build` verts, aucun défaut critique démontré ouvert.
+
+Rapport : 1) ce qui a été fait ; 2) fichiers modifiés ; 3) tests ajoutés et sortie réelle ; 4) critères d'acceptation vérifiés un par un ; 5) risques résiduels constatés ; 6) points à arbitrer.

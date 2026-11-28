@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { MotionConfig } from 'framer-motion';
 import {
   Domain,
   Goal,
@@ -17,6 +18,7 @@ import {
 } from './types';
 import { useLocalStorage } from './storage/useLocalStorage';
 import { AppNavigation, AppView } from './components/AppNavigation';
+import { DashboardLayout } from './components/dashboard/DashboardLayout';
 import { Dashboard } from './components/Dashboard';
 import { HabitManager } from './components/HabitManager';
 import { TaskManager } from './components/TaskManager';
@@ -31,9 +33,22 @@ import { BadgeNotification } from './components/BadgeNotification';
 import { getTodayDate } from './utils/dateUtils';
 import { checkNewBadges } from './utils/badgeUtils';
 import { applyTheme } from './utils/themeUtils';
+import { calculateLevelInfo, calculateHunterRank } from './utils/auraUtils';
+import { HunterProfilePanel } from './components/dashboard/HunterProfilePanel';
+import {
+  applyCompleteHabit,
+  applyUncompleteHabit,
+  applyCompleteTask,
+  applyUncompleteTask,
+  applySaveJournalEntry,
+  applyAdvanceProject,
+  applyCompleteSession,
+  applyPersistQuestAllocations,
+  claimQuestTransaction,
+} from './utils/questContributionEngine';
 
 export default function App() {
-  const [storage, setStorage] = useLocalStorage();
+  const [storage, setStorage, setStorageState] = useLocalStorage();
 
   // Données V2 natives
   const goals = storage.goals || [];
@@ -93,88 +108,67 @@ export default function App() {
 
   // 1. Toggle Habitude du jour (+15 XP)
   const handleToggleHabit = (habitId: string) => {
-    const existingLog = habitLogs.find(l => l.habitId === habitId && l.date === today);
-    const willBeCompleted = existingLog ? !existingLog.completed : true;
-
     setStorage(prev => {
-      let updatedLogs: HabitLog[];
-      if (existingLog) {
-        updatedLogs = prev.habitLogs.map(l =>
-          l.id === existingLog.id
-            ? {
-                ...l,
-                completed: willBeCompleted,
-                completedAt: willBeCompleted ? new Date().toISOString() : undefined,
-              }
-            : l
-        );
-      } else {
-        const newLog: HabitLog = {
-          id: crypto.randomUUID(),
-          habitId,
-          date: today,
-          completed: true,
-          completedAt: new Date().toISOString(),
-        };
-        updatedLogs = [...prev.habitLogs, newLog];
-      }
+      const existingLog = (prev.habitLogs || []).find(l => l.habitId === habitId && l.date === today);
+      const willBeCompleted = existingLog ? !existingLog.completed : true;
 
-      // Si l'habitude vient d'être complétée, ajouter un XPEvent
-      let updatedXpEvents = prev.xpEvents || [];
-      if (willBeCompleted) {
-        const newXpEvent: XPEvent = {
-          id: crypto.randomUUID(),
-          type: 'habit_completion',
-          value: 15,
-          timestamp: new Date().toISOString(),
-          relatedEntityId: habitId,
-          relatedEntityType: 'habit',
-        };
-        updatedXpEvents = [...updatedXpEvents, newXpEvent];
-      }
-
-      return {
+      const cloned: typeof prev = {
         ...prev,
-        habitLogs: updatedLogs,
-        xpEvents: updatedXpEvents,
+        habits: (prev.habits || []).map(h => ({ ...h })),
+        habitLogs: (prev.habitLogs || []).map(l => ({ ...l })),
+        xpEvents: [...(prev.xpEvents || [])],
+        quests: (prev.quests || []).map(q => ({
+          ...q,
+          criteria: q.criteria.map(c => ({
+            ...c,
+            contributions: [...c.contributions]
+          }))
+        }))
       };
+
+      if (willBeCompleted) {
+        const completedRes = applyCompleteHabit(cloned, habitId, today);
+        try {
+          return applyPersistQuestAllocations(completedRes.updatedStorage).updatedStorage;
+        } catch {
+          return completedRes.updatedStorage;
+        }
+      } else {
+        return applyUncompleteHabit(cloned, habitId, today).updatedStorage;
+      }
     });
   };
 
   // 2. Toggle Tâche (+25 XP)
   const handleToggleTask = (taskId: string) => {
     setStorage(prev => {
-      let earnedXp = false;
-      const updatedTasks = prev.tasks.map(t => {
-        if (t.id === taskId) {
-          const willComplete = !t.completed;
-          if (willComplete) earnedXp = true;
-          return {
-            ...t,
-            completed: willComplete,
-            completedAt: willComplete ? new Date().toISOString() : undefined,
-          };
-        }
-        return t;
-      });
+      const task = (prev.tasks || []).find(t => t.id === taskId);
+      if (!task) return prev;
+      const willComplete = !task.completed;
 
-      let updatedXpEvents = prev.xpEvents || [];
-      if (earnedXp) {
-        const newXpEvent: XPEvent = {
-          id: crypto.randomUUID(),
-          type: 'habit_completion',
-          value: 25,
-          timestamp: new Date().toISOString(),
-          relatedEntityId: taskId,
-        };
-        updatedXpEvents = [...updatedXpEvents, newXpEvent];
-      }
-
-      return {
+      const cloned: typeof prev = {
         ...prev,
-        tasks: updatedTasks,
-        xpEvents: updatedXpEvents,
+        tasks: (prev.tasks || []).map(t => ({ ...t })),
+        xpEvents: [...(prev.xpEvents || [])],
+        quests: (prev.quests || []).map(q => ({
+          ...q,
+          criteria: q.criteria.map(c => ({
+            ...c,
+            contributions: [...c.contributions]
+          }))
+        }))
       };
+
+      if (willComplete) {
+        const completedRes = applyCompleteTask(cloned, taskId);
+        try {
+          return applyPersistQuestAllocations(completedRes.updatedStorage).updatedStorage;
+        } catch {
+          return completedRes.updatedStorage;
+        }
+      } else {
+        return applyUncompleteTask(cloned, taskId).updatedStorage;
+      }
     });
   };
 
@@ -245,18 +239,25 @@ export default function App() {
   };
 
   const handleUpdateProjectProgression = (projectId: string, progression: number) => {
-    setStorage(prev => ({
-      ...prev,
-      projects: prev.projects.map(p =>
-        p.id === projectId
-          ? {
-              ...p,
-              progression,
-              status: progression >= 100 ? 'completed' : p.status,
-            }
-          : p
-      ),
-    }));
+    setStorage(prev => {
+      const cloned: typeof prev = {
+        ...prev,
+        projects: prev.projects.map(p => ({ ...p })),
+        quests: (prev.quests || []).map(q => ({
+          ...q,
+          criteria: q.criteria.map(c => ({
+            ...c,
+            contributions: [...c.contributions]
+          }))
+        }))
+      };
+      const advancedRes = applyAdvanceProject(cloned, projectId, progression);
+      try {
+        return applyPersistQuestAllocations(advancedRes.updatedStorage).updatedStorage;
+      } catch {
+        return advancedRes.updatedStorage;
+      }
+    });
   };
 
   const handleDeleteProject = (id: string) => {
@@ -297,43 +298,24 @@ export default function App() {
   const handleSaveJournal = (mood: any, noteText: string, customDate?: string) => {
     const targetDate = customDate || today;
     setStorage(prev => {
-      const existing = prev.journalEntries.find(j => j.date === targetDate);
-      let updatedEntries: JournalEntry[];
-
-      if (existing) {
-        updatedEntries = prev.journalEntries.map(j =>
-          j.id === existing.id
-            ? { ...j, mood, reflection: noteText }
-            : j
-        );
-      } else {
-        const newEntry: JournalEntry = {
-          id: crypto.randomUUID(),
-          date: targetDate,
-          mood,
-          reflection: noteText,
-          accomplishments: [],
-          difficulties: [],
-          learnings: [],
-          nextDayGoals: [],
-          createdAt: new Date().toISOString(),
-        };
-        updatedEntries = [newEntry, ...prev.journalEntries];
-      }
-
-      // Bonus XP pour tenue du journal
-      const xpEvent: XPEvent = {
-        id: crypto.randomUUID(),
-        type: 'habit_completion',
-        value: 20,
-        timestamp: new Date().toISOString(),
-      };
-
-      return {
+      const cloned: typeof prev = {
         ...prev,
-        journalEntries: updatedEntries,
-        xpEvents: [...prev.xpEvents, xpEvent],
+        journalEntries: prev.journalEntries.map(j => ({ ...j })),
+        xpEvents: [...(prev.xpEvents || [])],
+        quests: (prev.quests || []).map(q => ({
+          ...q,
+          criteria: q.criteria.map(c => ({
+            ...c,
+            contributions: [...c.contributions]
+          }))
+        }))
       };
+      const savedRes = applySaveJournalEntry(cloned, { date: targetDate, mood, reflection: noteText });
+      try {
+        return applyPersistQuestAllocations(savedRes.updatedStorage).updatedStorage;
+      } catch {
+        return savedRes.updatedStorage;
+      }
     });
   };
 
@@ -344,6 +326,11 @@ export default function App() {
       settings: newSettings,
     }));
     applyTheme(newSettings.theme);
+  };
+
+  // 9. Réclamation de Quête Système via claimQuestTransaction (transaction atomique avec verrou)
+  const handleClaimQuest = async (questId: string) => {
+    return await claimQuestTransaction(questId, setStorage);
   };
 
   const handleSelectDate = (date: string) => {
@@ -381,83 +368,117 @@ export default function App() {
     createdAt: j.createdAt,
   }));
 
+  // Calculs RPG pour la fiche du Chasseur (HunterProfilePanel)
+  const levelInfo = calculateLevelInfo(xpEvents);
+  const hunterRank = calculateHunterRank(levelInfo.level);
+  const todayHabitLogs = habitLogs.filter(l => l.date === today);
+  const completedHabitsToday = habits.filter(h =>
+    todayHabitLogs.some(l => l.habitId === h.id && l.completed)
+  ).length;
+  const completedTasksToday = tasks.filter(
+    t => t.completed && t.completedAt?.startsWith(today)
+  ).length;
+
   return (
-    <div className="bg-background min-h-screen text-foreground transition-colors duration-500 font-sans">
-      {/* Navigation moderne */}
+    <MotionConfig reducedMotion="user">
+      <div className="bg-background min-h-screen text-foreground transition-colors duration-500 font-sans">
+      {/* Navigation Mobile basse (< 768px) */}
       <AppNavigation
         currentView={currentView}
         onNavigate={setCurrentView}
         onOpenSettings={() => setShowSettingsModal(true)}
       />
 
-      {/* Vues de l'application */}
-      {currentView === 'dashboard' && (
-        <Dashboard
-          habits={habits}
-          habitLogs={habitLogs}
-          tasks={tasks}
-          projects={projects}
-          goals={goals}
-          xpEvents={xpEvents}
-          todayJournal={todayJournal}
-          onToggleHabit={handleToggleHabit}
-          onToggleTask={handleToggleTask}
-          onAddTask={handleAddTask}
-          onNavigate={setCurrentView}
-          onOpenJournalModal={() => setShowJournalModal(true)}
-          onOpenSettings={() => setShowSettingsModal(true)}
-          onOpenGoalModal={() => setShowGoalModal(true)}
-        />
-      )}
+      {/* Squelette de Layout RPG AURA V3 (Sidebar Desktop + Zone Centrale + Slot Droit) */}
+      <DashboardLayout
+        currentView={currentView}
+        onNavigate={setCurrentView}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        rightPanelSlot={
+          currentView === 'dashboard' ? (
+            <HunterProfilePanel
+              levelInfo={levelInfo}
+              hunterRank={hunterRank}
+              badgesCount={badges.length}
+              completedHabitsToday={completedHabitsToday}
+              totalHabitsToday={habits.length}
+              completedTasksToday={completedTasksToday}
+              playerName="Chasseur"
+            />
+          ) : undefined
+        }
+      >
+        {/* Vues de l'application */}
+        {currentView === 'dashboard' && (
+          <Dashboard
+            habits={habits}
+            habitLogs={habitLogs}
+            tasks={tasks}
+            projects={projects}
+            goals={goals}
+            xpEvents={xpEvents}
+            quests={storage.quests || []}
+            todayJournal={todayJournal}
+            onToggleHabit={handleToggleHabit}
+            onToggleTask={handleToggleTask}
+            onAddTask={handleAddTask}
+            onNavigate={setCurrentView}
+            onOpenJournalModal={() => setShowJournalModal(true)}
+            onOpenSettings={() => setShowSettingsModal(true)}
+            onOpenGoalModal={() => setShowGoalModal(true)}
+            onClaimQuest={handleClaimQuest}
+          />
+        )}
 
-      {currentView === 'habits' && (
-        <HabitManager
-          habits={habits}
-          onAddHabit={handleAddHabit}
-          onDeleteHabit={handleDeleteHabit}
-          onNavigate={setCurrentView}
-        />
-      )}
+        {currentView === 'habits' && (
+          <HabitManager
+            habits={habits}
+            onAddHabit={handleAddHabit}
+            onDeleteHabit={handleDeleteHabit}
+            onNavigate={setCurrentView}
+          />
+        )}
 
-      {currentView === 'tasks' && (
-        <TaskManager
-          tasks={tasks}
-          onToggleTask={handleToggleTask}
-          onAddTask={handleCreateFullTask}
-          onDeleteTask={handleDeleteTask}
-          onNavigate={setCurrentView}
-        />
-      )}
+        {currentView === 'tasks' && (
+          <TaskManager
+            tasks={tasks}
+            onToggleTask={handleToggleTask}
+            onAddTask={handleCreateFullTask}
+            onDeleteTask={handleDeleteTask}
+            onNavigate={setCurrentView}
+          />
+        )}
 
-      {currentView === 'projects' && (
-        <ProjectManager
-          projects={projects}
-          onAddProject={handleAddProject}
-          onUpdateProjectProgression={handleUpdateProjectProgression}
-          onDeleteProject={handleDeleteProject}
-          onNavigate={setCurrentView}
-        />
-      )}
+        {currentView === 'projects' && (
+          <ProjectManager
+            projects={projects}
+            onAddProject={handleAddProject}
+            onUpdateProjectProgression={handleUpdateProjectProgression}
+            onDeleteProject={handleDeleteProject}
+            onNavigate={setCurrentView}
+          />
+        )}
 
-      {currentView === 'stats' && (
-        <Statistics
-          activities={mappedActivities}
-          logs={mappedLogs}
-          badges={badges}
-          goals={goals}
-          onNavigate={setCurrentView as any}
-          onCreateGoal={() => setShowGoalModal(true)}
-        />
-      )}
+        {currentView === 'stats' && (
+          <Statistics
+            activities={mappedActivities}
+            logs={mappedLogs}
+            badges={badges}
+            goals={goals}
+            onNavigate={setCurrentView as any}
+            onCreateGoal={() => setShowGoalModal(true)}
+          />
+        )}
 
-      {currentView === 'calendar' && (
-        <CalendarView
-          activities={mappedActivities}
-          logs={mappedLogs}
-          onNavigate={setCurrentView as any}
-          onSelectDate={handleSelectDate}
-        />
-      )}
+        {currentView === 'calendar' && (
+          <CalendarView
+            activities={mappedActivities}
+            logs={mappedLogs}
+            onNavigate={setCurrentView as any}
+            onSelectDate={handleSelectDate}
+          />
+        )}
+      </DashboardLayout>
 
       {/* Modales */}
       {showJournalModal && (
@@ -513,5 +534,6 @@ export default function App() {
         />
       )}
     </div>
-  );
+  </MotionConfig>
+);
 }

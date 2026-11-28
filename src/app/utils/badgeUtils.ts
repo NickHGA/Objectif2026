@@ -174,10 +174,14 @@ export const checkNewBadges = (
 
   const addBadge = (type: Badge['type']) => {
     if (!earnedTypes.has(type)) {
+      const def = BADGE_DEFINITIONS.find(b => b.type === type);
       newBadges.push({
         id: crypto.randomUUID(),
         type,
         earnedAt: new Date().toISOString(),
+        icon: def?.icon || '🏆',
+        color: def?.color || 'from-yellow-500 to-amber-500',
+        description: def?.description || 'Badge accompli',
       });
       earnedTypes.add(type);
     }

@@ -8,8 +8,9 @@ import { Project } from '../types/projects';
 import { Task } from '../types/tasks';
 import { JournalEntry } from '../types/journal';
 import { XPEvent, Badge } from '../types/gamification';
+import { Quest, QuestAllocationRecord, UserCosmeticsInventory } from '../types/quests';
 
-export type Theme = 'dark-default' | 'dark-blue' | 'dark-purple' | 'dark-green' | 'light-default' | 'mixed-glass';
+export type Theme = 'aura-system' | 'dark-default' | 'dark-blue' | 'dark-purple' | 'dark-green' | 'light-default' | 'mixed-glass';
 
 export interface AppSettings {
   theme: Theme;
@@ -18,8 +19,52 @@ export interface AppSettings {
   showOnboarding?: boolean;
 }
 
-export interface StorageVersioned {
+/**
+ * Structure de stockage V2 (historique).
+ * Définie strictement pour garantir une migration V2 -> V3 typée et sans faille.
+ */
+export interface StorageVersionedV2 {
   version: 2;
+  lastMigration: string;
+  
+  // Collections V2 existantes
+  goals: Goal[];
+  habits: Habit[];
+  habitLogs: HabitLog[];
+  tasks: Task[];
+  skills: Skill[];
+  learningPath?: LearningPath | null;
+  missions: Mission[];
+  missionAttempts: MissionAttempt[];
+  sessions: Session[];
+  projects: Project[];
+  journalEntries: JournalEntry[];
+  xpEvents: XPEvent[];
+  badges: Badge[];
+  settings: AppSettings;
+  
+  legacy?: {
+    activities?: any[];
+    logs?: any[];
+    notes?: any[];
+    badgesV1?: any[];
+  };
+  
+  migration?: {
+    version: number;
+    timestamp: string;
+    goalsMigrated: number;
+    badgesPreserved: number;
+    settingsMigrated: boolean;
+  };
+}
+
+/**
+ * Structure de stockage V3 (actuelle).
+ * Intègre les quêtes, les archives, le registre global d'allocations et les cosmétiques.
+ */
+export interface StorageVersioned {
+  version: 3;
   lastMigration: string;
   
   // === SOURCES DE VÉRITÉ (aucune donnée dérivée) ===
@@ -39,6 +84,12 @@ export interface StorageVersioned {
   xpEvents: XPEvent[];
   badges: Badge[];
   
+  // === QUÊTES AURA V3 (M3.2) ===
+  quests: Quest[];
+  archivedQuests: Quest[];
+  questAllocations: QuestAllocationRecord[];
+  cosmeticsInventory: UserCosmeticsInventory;
+  
   // === SETTINGS ===
   settings: AppSettings;
   
@@ -57,5 +108,8 @@ export interface StorageVersioned {
     goalsMigrated: number;
     badgesPreserved: number;
     settingsMigrated: boolean;
+    questsMigrated?: number;
   };
 }
+
+export type StorageVersionedV3 = StorageVersioned;

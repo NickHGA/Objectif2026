@@ -19,4 +19,5 @@ export interface HabitLog {
   actualValue?: number;
   comment?: string;
   completedAt?: string;
+  lastActionId?: string;
 }

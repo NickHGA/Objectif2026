@@ -9,4 +9,5 @@ export interface Task {
   deadline?: string;
   completed: boolean;
   completedAt?: string;
+  lastActionId?: string;
 }

@@ -1,0 +1,226 @@
+import * as React from 'react';
+import { Shield, Sparkles, Award, Flame, CheckCircle2, Zap } from 'lucide-react';
+import { LevelInfo } from '../../utils/auraUtils';
+import { HunterRank, SystemBadge } from '../system/SystemBadge';
+import { SystemProgress } from '../system/SystemProgress';
+import { SystemDivider } from '../system/SystemDivider';
+import { getAvatarFallback } from '../../config/assets';
+import { cn } from '../ui/utils';
+
+export interface HunterProfilePanelProps {
+  levelInfo: LevelInfo;
+  hunterRank: HunterRank;
+  badgesCount: number;
+  completedHabitsToday: number;
+  totalHabitsToday: number;
+  completedTasksToday: number;
+  playerName?: string;
+  className?: string;
+}
+
+/**
+ * Associe un identifiant d'avatar de repli au rang Hunter calculé.
+ */
+function getRankAvatarId(rank: HunterRank): string {
+  switch (rank) {
+    case 'LEGEND':
+    case 'S':
+      return 'avatar-shadow-monarch';
+    case 'A':
+    case 'B':
+      return 'avatar-shadow-soldier';
+    case 'C':
+    case 'D':
+    case 'E':
+    default:
+      return 'avatar-hunter-novice';
+  }
+}
+
+/**
+ * Couleurs d'anneau holographique par rang Hunter
+ */
+const rankRingStyles: Record<HunterRank, string> = {
+  E: 'ring-slate-500/40 shadow-[0_0_15px_rgba(100,116,139,0.2)]',
+  D: 'ring-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.3)]',
+  C: 'ring-sky-500/60 shadow-[0_0_15px_rgba(56,189,248,0.35)]',
+  B: 'ring-blue-500/60 shadow-[0_0_18px_rgba(37,99,235,0.4)]',
+  A: 'ring-purple-500/70 shadow-[0_0_20px_rgba(168,85,247,0.45)]',
+  S: 'ring-amber-400/80 shadow-[0_0_24px_rgba(245,196,81,0.55)]',
+  LEGEND: 'ring-amber-300 shadow-[0_0_28px_rgba(245,196,81,0.7)] animate-pulse',
+};
+
+export function HunterProfilePanel({
+  levelInfo,
+  hunterRank,
+  badgesCount,
+  completedHabitsToday,
+  totalHabitsToday,
+  completedTasksToday,
+  playerName = 'Chasseur',
+  className,
+}: HunterProfilePanelProps) {
+  const avatarId = getRankAvatarId(hunterRank);
+  const avatarFallbackSrc = getAvatarFallback(avatarId);
+  const ringStyle = rankRingStyles[hunterRank] || rankRingStyles.E;
+
+  // Calcul du taux de complétion des habitudes du jour
+  const habitRate = totalHabitsToday > 0 ? Math.round((completedHabitsToday / totalHabitsToday) * 100) : 0;
+
+  return (
+    <div
+      className={cn(
+        'w-full max-w-[320px] p-4 space-y-4 select-none',
+        'transition-colors duration-300 font-sans',
+        className
+      )}
+    >
+      {/* ── 1. EN-TÊTE : SYSTEM / HUNTER STATUS ── */}
+      <div className="flex items-center justify-between pb-3 border-b border-border/50">
+        <div className="flex items-center gap-2">
+          <div className="p-1 rounded bg-primary/10 text-primary border border-primary/20">
+            <Shield className="w-3.5 h-3.5" />
+          </div>
+          <span className="text-[11px] font-black font-orbitron tracking-widest text-foreground uppercase">
+            STATUT CHASSEUR
+          </span>
+        </div>
+        <span className="text-[9px] font-bold font-orbitron px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 tracking-wider uppercase">
+          SYSTEM
+        </span>
+      </div>
+
+      {/* ── 2 & 3. AVATAR CENTRAL & CADRE LUMINEUX ── */}
+      <div className="flex flex-col items-center text-center pt-1">
+        <div className="relative group">
+          {/* Anneau lumineux autour de l'avatar */}
+          <div
+            className={cn(
+              'w-24 h-24 rounded-full p-1 ring-2 transition-all duration-300',
+              'bg-gradient-to-b from-[#121629] to-[#070912]',
+              ringStyle
+            )}
+          >
+            <div className="w-full h-full rounded-full overflow-hidden bg-[#0D1020] flex items-center justify-center relative">
+              <img
+                src={avatarFallbackSrc}
+                alt="Avatar du Chasseur"
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                loading="lazy"
+              />
+            </div>
+          </div>
+
+          {/* Badge de niveau flottant sur l'avatar */}
+          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#070912] border border-border shadow-md">
+            <span className="text-[10px] font-black font-orbitron text-primary tracking-wider">
+              NIV. {levelInfo.level}
+            </span>
+          </div>
+        </div>
+
+        {/* Nom du joueur */}
+        <h3 className="mt-3 text-base font-black font-orbitron tracking-wider text-foreground">
+          {playerName}
+        </h3>
+
+        {/* ── 4. BADGE DE RANG (E à LEGEND) ── */}
+        <div className="mt-2 flex items-center justify-center gap-1.5">
+          <SystemBadge rank={hunterRank} size="md">
+            RANG {hunterRank}
+          </SystemBadge>
+        </div>
+
+        {/* ── 8. TITRE HONORIFIQUE ── */}
+        <p className="mt-1 text-xs font-semibold text-muted-foreground font-cinzel italic tracking-wide">
+          {levelInfo.rankTitle}
+        </p>
+      </div>
+
+      <SystemDivider variant="default" className="my-2" />
+
+      {/* ── 5, 6 & 7. PROGRESSION DU NIVEAU & BARRE XP ── */}
+      <div className="space-y-2 p-3 rounded-xl bg-muted/40 border border-border/50">
+        <div className="flex items-center justify-between text-xs font-orbitron">
+          <span className="flex items-center gap-1.5 font-bold text-foreground text-[11px] uppercase tracking-wider">
+            <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+            Progression Niveau
+          </span>
+          <span className="text-[10px] font-bold text-primary font-mono tabular-nums">
+            {levelInfo.progressPercent}%
+          </span>
+        </div>
+
+        {/* Barre de progression XP */}
+        <SystemProgress
+          value={levelInfo.xpInCurrentLevel}
+          max={levelInfo.xpNeededForNextLevel}
+          variant="gold"
+          size="md"
+          showValue={false}
+          aria-label="Progression vers le niveau suivant"
+        />
+
+        {/* Détail chiffré XP */}
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+          <span>
+            {levelInfo.xpInCurrentLevel} / {levelInfo.xpNeededForNextLevel} XP
+          </span>
+          <span className="font-semibold text-foreground">
+            Total : {levelInfo.totalXP.toLocaleString()} XP
+          </span>
+        </div>
+      </div>
+
+      {/* ── 9. STATISTIQUES ESSENTIELLES DU JOUR ── */}
+      <div className="space-y-2">
+        <span className="text-[10px] font-black font-orbitron uppercase tracking-wider text-muted-foreground px-1">
+          Activité du Jour
+        </span>
+
+        <div className="grid grid-cols-3 gap-2">
+          {/* Habitudes du jour */}
+          <div className="p-2.5 rounded-xl bg-card border border-border/60 shadow-xs text-center flex flex-col justify-between">
+            <div className="flex items-center justify-center text-orange-500 mb-1">
+              <Flame className="w-3.5 h-3.5" />
+            </div>
+            <span className="text-xs font-black font-orbitron text-foreground tabular-nums">
+              {completedHabitsToday}/{totalHabitsToday}
+            </span>
+            <span className="text-[9px] font-medium text-muted-foreground mt-0.5 truncate">
+              Quêtes ({habitRate}%)
+            </span>
+          </div>
+
+          {/* Tâches terminées aujourd'hui */}
+          <div className="p-2.5 rounded-xl bg-card border border-border/60 shadow-xs text-center flex flex-col justify-between">
+            <div className="flex items-center justify-center text-blue-500 mb-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </div>
+            <span className="text-xs font-black font-orbitron text-foreground tabular-nums">
+              {completedTasksToday}
+            </span>
+            <span className="text-[9px] font-medium text-muted-foreground mt-0.5 truncate">
+              Tâches faites
+            </span>
+          </div>
+
+          {/* Badges obtenus */}
+          <div className="p-2.5 rounded-xl bg-card border border-border/60 shadow-xs text-center flex flex-col justify-between">
+            <div className="flex items-center justify-center text-amber-500 mb-1">
+              <Award className="w-3.5 h-3.5" />
+            </div>
+            <span className="text-xs font-black font-orbitron text-foreground tabular-nums">
+              {badgesCount}
+            </span>
+            <span className="text-[9px] font-medium text-muted-foreground mt-0.5 truncate">
+              Trophées
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+HunterProfilePanel.displayName = 'HunterProfilePanel';

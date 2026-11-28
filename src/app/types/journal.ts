@@ -8,4 +8,5 @@ export interface JournalEntry {
   reflection: string;
   nextDayGoals: string[];
   createdAt: string;
+  lastActionId?: string;
 }

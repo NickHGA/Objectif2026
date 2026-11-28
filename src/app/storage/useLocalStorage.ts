@@ -1,83 +1,47 @@
 import { useState, useEffect, useCallback } from 'react';
 import { StorageVersioned } from './types';
-import { migrateV1ToV2, createInitialStorage } from './migration';
+import { recoverOrGetInitialStorage, executeStorageMutation, STORAGE_KEY } from './storageTransaction';
 
-const STORAGE_KEY = 'objectif2026-v2';
-const DEFAULT_VERSION = 2;
-
-export function getInitialStorage(): StorageVersioned {
-  if (typeof window === 'undefined') {
-    return createInitialStorage();
-  }
-
-  // 1. Essayer de charger la V2 existante
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      if (parsed && parsed.version === DEFAULT_VERSION) {
-        return parsed as StorageVersioned;
-      }
-    }
-  } catch (e) {
-    console.warn('Failed to parse V2 storage', e);
-  }
-
-  // 2. Chercher les données V1 pour migration
-  try {
-    const v1Str = localStorage.getItem('objectif2026') || localStorage.getItem('activities');
-    if (v1Str) {
-      let v1Data: any = {};
-      try {
-        const parsed = JSON.parse(v1Str);
-        if (Array.isArray(parsed)) {
-          // Si c'est juste 'activities'
-          v1Data = {
-            activities: parsed,
-            logs: JSON.parse(localStorage.getItem('logs') || '[]'),
-            notes: JSON.parse(localStorage.getItem('notes') || '[]'),
-            goals: JSON.parse(localStorage.getItem('goals') || '[]'),
-            badges: JSON.parse(localStorage.getItem('badges') || '[]'),
-            settings: JSON.parse(localStorage.getItem('settings') || '{}'),
-          };
-        } else {
-          v1Data = parsed;
-        }
-      } catch {
-        v1Data = {};
-      }
-      const migrated = migrateV1ToV2(v1Data);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-      return migrated;
-    }
-  } catch (e) {
-    console.error('Migration failed, using initial storage', e);
-  }
-
-  // 3. Initial par défaut
-  const initial = createInitialStorage();
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-  } catch (e) {
-    console.warn('Failed to write initial storage', e);
-  }
-  return initial;
-}
+export { STORAGE_KEY };
 
 export function useLocalStorage() {
-  const [storage, setStorageState] = useState<StorageVersioned>(getInitialStorage);
+  const [storage, setStorageState] = useState<StorageVersioned>(recoverOrGetInitialStorage);
 
-  const setStorage = useCallback((updater: StorageVersioned | ((prev: StorageVersioned) => StorageVersioned)) => {
-    setStorageState(prev => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch (e) {
-        console.error('Error saving storage', e);
+  // Synchronisation inter-onglets via l'événement natif storage
+  useEffect(() => {
+    const handleStorageEvent = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          const fresh = JSON.parse(e.newValue);
+          if (fresh && fresh.version === 3) {
+            setStorageState(fresh);
+          }
+        } catch (err) {
+          console.warn('[STORAGE SYNC] Erreur lors de la synchronisation inter-onglets', err);
+        }
       }
-      return next;
-    });
+    };
+
+    window.addEventListener('storage', handleStorageEvent);
+    return () => window.removeEventListener('storage', handleStorageEvent);
   }, []);
 
-  return [storage, setStorage] as const;
+  /**
+   * Centralisation persistante transactionnelle de toutes les mutations.
+   * Utilise Web Locks API si disponible, garantit la relecture directe sur disque,
+   * la validation du schéma, et la mise à jour React APPRÈS succès disque.
+   */
+  const setStorage = useCallback((updater: StorageVersioned | ((prev: StorageVersioned) => StorageVersioned)) => {
+    executeStorageMutation(
+      (freshStorage) => {
+        const next = typeof updater === 'function' ? updater(freshStorage) : updater;
+        return { next, result: next };
+      },
+      (nextState) => {
+        setStorageState(nextState);
+      }
+    );
+  }, []);
+
+  return [storage, setStorage, setStorageState] as const;
 }

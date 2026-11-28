@@ -1,0 +1,102 @@
+import { Domain } from './domain';
+
+// === 1. ENUMS ET TYPES DE QUÊTES ===
+export type QuestType = 'daily' | 'main';
+export type QuestRank = 'E' | 'D' | 'C' | 'B';
+export type QuestStatus = 'proposed' | 'active' | 'ready_to_claim' | 'claimed' | 'expired';
+
+export type QuestCriterionActionType = 
+  | 'complete_habit'
+  | 'complete_task'
+  | 'write_journal'
+  | 'advance_project'
+  | 'complete_session';
+
+export type CriterionCategory = 'xp_funded' | 'action_only';
+
+// === 2. TRAÇABILITÉ DES OCCURRENCES ET CONTRIBUTIONS ===
+export interface CriterionContribution {
+  id: string;                         // UUID unique de la contribution (contributionId)
+  actionId: string;                   // Clé canonique d'occurrence physique générée avec UUID d'instance (voir actionIdentity)
+  nativeXpEventId?: string;           // ID exact de l'XPEvent natif associé (requis si xp_funded)
+  contributedAtUtc: string;           // Horodatage ISO
+  questId: string;                    // ID de la quête concernée
+  criterionId: string;                // ID du critère concerné
+  status: 'active' | 'revoked';       // État : 'active' ou 'revoked' (si action annulée)
+}
+
+export interface QuestCriterionConstraints {
+  targetEntityId?: string;            // ID d'entité métier ciblée (habitId, taskId, etc.)
+  domain?: Domain;                    // Domaine AURA ciblé
+  minDurationMinutes?: number;        // Optionnel pour sessions / focus
+}
+
+export interface QuestCriterion {
+  id: string;                         // Identifiant unique du critère dans la quête (ex: "crit-1")
+  category: CriterionCategory;        // 'xp_funded' | 'action_only'
+  actionType: QuestCriterionActionType;
+  constraints: QuestCriterionConstraints;
+  targetCount: number;                // Seuil entier >= 1
+  contributions: CriterionContribution[]; // Source de vérité unique de progression (aucune valeur mutable dérivée)
+  unitLabel: string;                  // Libellé UI (ex: "séance", "tâche", "entrée")
+}
+
+// === 3. RÉCOMPENSES ANNONCÉES ET FIGÉES ===
+export interface QuestReward {
+  totalAnnouncedXp: number;           // Total XP garanti (doit vérifier >= expectedNativeXp)
+  auraShards: number;                 // Éclats d'Aura (ÉA)
+  cosmeticRewardIds?: string[];       // Récompenses cosmétiques éventuelles
+  initialExpectedNativeXp?: number;   // XP natif attendu figé à l'acceptation pour immunité aux changements de barème
+}
+
+// === 4. QUÊTE COMPLÈTE ===
+export interface Quest {
+  id: string;                         // UUID canonique de la quête
+  title: string;
+  description: string;
+  type: QuestType;
+  rank: QuestRank;
+  status: QuestStatus;
+  criteria: QuestCriterion[];         // Au moins 1 critère obligatoire
+  reward: QuestReward;
+  
+  // Dimensions temporelles
+  createdAtUtc: string;               // Moment de génération de la proposition
+  proposalExpiresAtUtc?: string;      // Échéance minuit local pour propositions daily
+  acceptedAtUtc?: string;             // Date d'acceptation explicite par le joueur
+  completedAtUtc?: string;            // Date de passage à ready_to_claim
+  claimedAtUtc?: string;              // Date de réclamation scellée
+  
+  // Fenêtre temporelle pour Kuhn
+  windowStartUtc?: string;            // Borne inférieure (= acceptedAtUtc une fois acceptée)
+  windowEndUtc?: string;              // Borne supérieure optionnelle
+  
+  // CARRY & Fuseaux
+  lastProcessedDateLocal: string;     // Date "YYYY-MM-DD" dans le fuseau du joueur
+  rolloverCount: number;              // Nombre entier de passages de minuit en cours d'activité
+  carriedFromQuestId?: string;        // Traçabilité en cas de report
+  timezone: string;                   // Fuseau IANA au moment de l'acceptation
+}
+
+// === 5. REGISTRE GLOBAL D'ALLOCATION EXCLUSIVE ===
+export interface QuestAllocationRecord {
+  id: string;                         // UUID de l'enregistrement d'allocation
+  questId: string;                    // Quête ayant financé son bonus avec cet événement
+  criterionId: string;                // Critère financé
+  allocatedEventId: string;           // ID unique de l'XPEvent natif consommé (UNIQUE GLOBALEMENT)
+  claimedAtUtc: string;               // Horodatage ISO de réclamation ou d'allocation
+  allocatedXpValue: number;           // Valeur XP déduite
+  contributionId?: string;            // ID de la contribution concernée
+  actionId?: string;                  // ID de l'occurrence d'action physique
+}
+
+// === 6. INVENTAIRE COSMÉTIQUE DÉDIÉ ===
+export interface UserCosmeticsInventory {
+  auraShards: number;                 // Monnaie virtuelle (0 impact sur niveau ou rang)
+  unlockedCosmeticIds: string[];      // Cosmétiques débloqués
+  equipped: {
+    avatarFrame?: string;
+    title?: string;
+    themeSkin?: string;
+  };
+}

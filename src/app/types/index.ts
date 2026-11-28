@@ -10,6 +10,7 @@ export * from './sessions';
 export * from './projects';
 export * from './journal';
 export * from './gamification';
+export * from './quests';
 export * from '../storage/types';
 
 // Types de compatibilité (Legacy V1) pour utilitaires existants

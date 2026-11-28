@@ -1,6 +1,13 @@
 import { Theme } from '../types';
 
 export const THEMES = {
+  'aura-system': {
+    name: 'AURA System (Solo Leveling)',
+    primary: '#00E5FF',
+    secondary: '#A855F7',
+    accent: '#38BDF8',
+    background: '#070912',
+  },
   'light-default': {
     name: 'Sable Doux',
     primary: '#b5835a',
@@ -46,21 +53,23 @@ export const THEMES = {
 };
 
 export const applyTheme = (theme: Theme) => {
-  const themeColors = THEMES[theme];
+  const themeColors = THEMES[theme] || THEMES['dark-default'];
   const root = document.documentElement;
-  const isDark = theme.startsWith('dark');
+  const isDark = theme.startsWith('dark') || theme === 'aura-system';
   const isMixed = theme === 'mixed-glass';
+  const isAura = theme === 'aura-system';
 
   // Toggle classes
   root.classList.toggle('dark', isDark);
   root.classList.toggle('mixed-glass', isMixed);
+  root.classList.toggle('aura-system', isAura);
 
   // Set CSS variables
   root.style.setProperty('--background', themeColors.background);
   root.style.setProperty('--primary', themeColors.primary);
   root.style.setProperty('--secondary', themeColors.secondary);
   root.style.setProperty('--accent', themeColors.accent);
-  root.style.setProperty('--foreground', isDark ? '#f5f5f4' : '#4a443f');
+  root.style.setProperty('--foreground', isDark ? '#f8fafc' : '#4a443f');
 };
 
 export const getThemeColor = (type: 'primary' | 'secondary' | 'accent' | 'background'): string => {

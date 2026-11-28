@@ -1,0 +1,58 @@
+# Bilan de référence des tests — AURA V3
+
+Établi le 2026-11-28 sur la branche `feat/v3-baseline` (mission P0-01), avant toute modification du code applicatif.
+Commande : `npm test` (Node 22.18.0, `node --test --test-concurrency=1 "test_*.mjs"`).
+
+## Résultat global
+
+| Mesure | Valeur |
+| --- | --- |
+| Tests | 176 |
+| Réussis | 164 |
+| Échecs | 12 |
+| Code de sortie | 1 (les échecs ne sont pas masqués) |
+
+| Fichier | Tests | Échecs |
+| --- | --- | --- |
+| test_blockers.mjs | 11 | 0 |
+| test_blockers_m313.mjs | 9 | 0 |
+| test_integration_m314.mjs | 5 | 0 |
+| test_runner_m315.mjs | 10 | 4 |
+| test_runner_m317.mjs | 18 | 8 |
+| test_runner_m3221.mjs | 33 | 0 |
+| test_runner_m3222.mjs | 24 | 0 |
+| test_runner_m3223a.mjs | 49 | 0 |
+| test_runner_m3223b1.mjs | 17 | 0 |
+
+`npx tsc --noEmit` : exit 0. `npx vite build` : succès (bundle JS 502 kB, 147 kB gzip).
+
+## Détail des 12 échecs
+
+Classement :
+- **Obsolète** : le test vise une API ou une version de stockage qui n'existe plus ; le comportement réel n'est pas en cause.
+- **Régression potentielle** : le test vérifie une garantie que le code actuel ne fournit plus, ou dont le maintien n'est pas démontré.
+
+| # | Fichier : test | Erreur constatée | Cause | Classement |
+| --- | --- | --- | --- | --- |
+| 1 | m315 #2 « Échec d'écriture ne notifie JAMAIS React et propage l'erreur » | attendu `/QuotaExceededError/`, reçu `CRITICAL_STORAGE_ERROR: Données corrompues mais impossibles à mettre en quarantaine` | La fixture `createBaseStorage()` est en `version: 2`. Le stockage V3 la traite comme invalide, tente une migration et une quarantaine, qui échouent car toute écriture est simulée en échec. Les assertions suivantes (React non notifié, disque intact) ne sont pas évaluées | Obsolète (fixture V2) ; garantie « pas de notification React, disque intact » **non vérifiée** dans ce fichier — couverte par m317 #11, qui passe |
+| 2 | m315 #6 « Cas classique où le glouton échoue mais Kuhn trouve le maximum » | `executeKuhnMaxMatching is not a function` | API renommée : le module exporte `executeKuhnAlgorithm({ needs, events, isCompatible })` à la place de `executeKuhnMaxMatching({ slots, events, isCompatible })` | Obsolète (API renommée) |
+| 3 | m315 #7 « Déterminisme absolu après permutation » | idem | idem | Obsolète (API renommée) |
+| 4 | m315 #8 « Cas sans solution complète (isFullySatisfied = false) » | idem | idem | Obsolète (API renommée) |
+| 5 | m317 #1 « Validation stricte des entrées et rejet des structures invalides » | idem | `executeKuhnAlgorithm` ne valide pas ses entrées : aucune erreur `KUHN_INVALID_INPUT` n'existe dans `src/` | **Régression potentielle** : validation défensive disparue |
+| 6 | m317 #2 « Rejet explicite des slot.slotId dupliqués » | idem | Aucun contrôle de doublon dans `executeKuhnAlgorithm` | **Régression potentielle** |
+| 7 | m317 #3 « Rejet explicite des event.id dupliqués » | idem | idem | **Régression potentielle** |
+| 8 | m317 #4 « Entrées vides » | idem | API renommée ; `executeKuhnAlgorithm` gère les entrées vides (retour `maxMatchCount: 0`) | Obsolète (API renommée) |
+| 9 | m317 #5 « Injectivité, non-double-attribution » | idem | API renommée | Obsolète ; propriété à confirmer sur la nouvelle API |
+| 10 | m317 #6 « Déterminisme face à plusieurs solutions maximales » | idem | API renommée | Obsolète ; propriété à confirmer sur la nouvelle API |
+| 11 | m317 #7 « Glouton échoue, Kuhn trouve le maximum » | idem | API renommée | Obsolète (API renommée) |
+| 12 | m317 #14 « Backup et Storage corrompus -> repli sur createInitialStorage » | `3 !== 2` | Le test attend `fallback.version === 2` ; le stockage initial est désormais en version 3 | Obsolète (version de stockage) |
+
+## Synthèse
+
+- 9 échecs obsolètes, dont 7 dus au renommage `executeKuhnMaxMatching` → `executeKuhnAlgorithm`.
+- 3 régressions potentielles (#5, #6, #7) : la validation des entrées et le rejet des doublons du couplage de Kuhn ne sont plus assurés par la fonction elle-même. Les doublons d'événements sont peut-être filtrés en amont (`getCandidateXPEvents`), ce qui reste à démontrer.
+- `test_runner_m3223a.mjs` appelle déjà `executeKuhnAlgorithm` ; ses 49 tests passent.
+
+## Suite proposée (hors P0-01)
+
+Adapter les 10 tests Kuhn à `executeKuhnAlgorithm` sans affaiblir ce qu'ils vérifient, mettre les fixtures #1 et #12 en V3, et décider si la validation d'entrée de #5 à #7 doit être rétablie. Tant que ce n'est pas fait, `npm test` sort en échec avec exactement ces 12 tests : tout autre échec est une régression nouvelle.

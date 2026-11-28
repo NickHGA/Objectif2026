@@ -18,4 +18,5 @@ export interface Project {
   createdAt: string;
   notes?: string;
   linkedGoalIds?: string[];
+  lastActionId?: string;
 }

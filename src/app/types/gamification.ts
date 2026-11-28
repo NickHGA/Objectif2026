@@ -1,4 +1,13 @@
-export type XPEventType = 'habit_completion' | 'mission_completion' | 'goal_progress' | 'project_progress' | 'streak' | 'badge';
+export type XPEventType = 
+  | 'habit_completion' 
+  | 'task_completion'
+  | 'journal_completion'
+  | 'quest_bonus'
+  | 'mission_completion' 
+  | 'goal_progress' 
+  | 'project_progress' 
+  | 'streak' 
+  | 'badge';
 
 export interface XPEvent {
   id: string;
@@ -6,7 +15,7 @@ export interface XPEvent {
   value: number;
   timestamp: string;
   relatedEntityId?: string;
-  relatedEntityType?: 'goal' | 'habit' | 'mission' | 'project' | 'domain';
+  relatedEntityType?: 'goal' | 'habit' | 'mission' | 'project' | 'domain' | 'task' | 'journal' | 'quest';
 }
 
 export interface XPLevelResult {

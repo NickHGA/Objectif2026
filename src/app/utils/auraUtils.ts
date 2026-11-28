@@ -1,4 +1,5 @@
 import { XPEvent, Domain } from '../types';
+import { HunterRank } from '../components/system/SystemBadge';
 
 export interface LevelInfo {
   totalXP: number;
@@ -8,6 +9,20 @@ export interface LevelInfo {
   progressPercent: number;
   rankTitle: string;
   rankColor: string;
+}
+
+/**
+ * Calcule le rang Hunter Solo Leveling (E à LEGEND) à partir du niveau.
+ * Fonction pure et indépendante préservant à 100 % les calculs XP existants.
+ */
+export function calculateHunterRank(level: number): HunterRank {
+  if (level >= 30) return 'LEGEND'; // Monarque / Légende suprême
+  if (level >= 25) return 'S';      // Rang S (Élite nationale)
+  if (level >= 18) return 'A';      // Rang A (Chasseur d'élite)
+  if (level >= 12) return 'B';      // Rang B (Vétéran des raids)
+  if (level >= 8)  return 'C';      // Rang C (Chasseur confirmé)
+  if (level >= 4)  return 'D';      // Rang D (Éveillé régulier)
+  return 'E';                       // Rang E (Niveau 1 à 3 - Débutant)
 }
 
 export function calculateLevelInfo(xpEvents: XPEvent[]): LevelInfo {

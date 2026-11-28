@@ -63,6 +63,12 @@ export const createWeeklyGoal = (targetRate: number): Goal => {
   
   return {
     id: crypto.randomUUID(),
+    title: 'Objectif hebdomadaire',
+    description: `Objectif hebdomadaire (${targetRate}%)`,
+    domain: 'personal',
+    priority: 'medium',
+    status: 'active',
+    milestones: [],
     type: 'weekly',
     targetRate,
     startDate: monday.toISOString().split('T')[0],
@@ -78,6 +84,12 @@ export const createMonthlyGoal = (targetRate: number): Goal => {
   
   return {
     id: crypto.randomUUID(),
+    title: 'Objectif mensuel',
+    description: `Objectif mensuel (${targetRate}%)`,
+    domain: 'personal',
+    priority: 'medium',
+    status: 'active',
+    milestones: [],
     type: 'monthly',
     targetRate,
     startDate: firstDay.toISOString().split('T')[0],

@@ -23,4 +23,5 @@ export interface Goal {
   status: 'active' | 'completed' | 'archived';
   milestones: Milestone[];
   targetRate?: number;
+  createdAt?: string;
 }
