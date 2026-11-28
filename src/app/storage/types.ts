@@ -8,7 +8,7 @@ import { Project } from '../types/projects';
 import { Task } from '../types/tasks';
 import { JournalEntry } from '../types/journal';
 import { XPEvent, Badge } from '../types/gamification';
-import { Quest, QuestAllocationRecord, UserCosmeticsInventory } from '../types/quests';
+import { Quest, QuestAllocationRecord, UserCosmeticsInventory, AuraTransaction } from '../types/quests';
 
 export type Theme = 'aura-system' | 'dark-default' | 'dark-blue' | 'dark-purple' | 'dark-green' | 'light-default' | 'mixed-glass';
 
@@ -89,6 +89,11 @@ export interface StorageVersioned {
   archivedQuests: Quest[];
   questAllocations: QuestAllocationRecord[];
   cosmeticsInventory: UserCosmeticsInventory;
+  /**
+   * Registre des Éclats d'Aura (P1-07). Optionnel pour rester compatible avec les données V3
+   * antérieures : ouvert au chargement par ensureAuraLedger (utils/auraLedger.ts).
+   */
+  auraLedger?: AuraTransaction[];
   
   // === SETTINGS ===
   settings: AppSettings;

@@ -450,6 +450,18 @@ export default function App() {
     createdAt: j.createdAt,
   }));
 
+  // P1-07 : solde et dernières écritures du registre des Éclats d'Aura pour le profil
+  const auraShards = storage.cosmeticsInventory?.auraShards ?? 0;
+  const questTitleById = new Map([...(storage.quests || []), ...(storage.archivedQuests || [])].map(q => [q.id, q.title] as const));
+  const auraHistory = [...(storage.auraLedger || [])].reverse().slice(0, 5).map(e => ({
+    id: e.id,
+    amount: e.amount,
+    atUtc: e.atUtc,
+    label:
+      e.type === 'quest_reward' ? `Quête « ${questTitleById.get(e.sourceId) ?? 'archivée'} »` :
+      e.type === 'migration_opening' ? 'Solde initial' : 'Achat',
+  }));
+
   // Calculs RPG pour la fiche du Chasseur (HunterProfilePanel)
   const levelInfo = calculateLevelInfo(xpEvents);
   const hunterRank = calculateHunterRank(levelInfo.level);
@@ -489,6 +501,8 @@ export default function App() {
               totalHabitsToday={habits.length}
               completedTasksToday={completedTasksToday}
               playerName="Chasseur"
+              auraShards={auraShards}
+              auraHistory={auraHistory}
             />
           ) : undefined
         }

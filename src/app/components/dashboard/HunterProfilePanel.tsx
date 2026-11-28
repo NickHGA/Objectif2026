@@ -15,6 +15,10 @@ export interface HunterProfilePanelProps {
   totalHabitsToday: number;
   completedTasksToday: number;
   playerName?: string;
+  /** Solde d'Éclats d'Aura (P1-07), égal à la somme du registre. */
+  auraShards?: number;
+  /** Dernières écritures du registre ÉA, la plus récente d'abord. */
+  auraHistory?: { id: string; label: string; amount: number; atUtc: string }[];
   className?: string;
 }
 
@@ -58,6 +62,8 @@ export function HunterProfilePanel({
   totalHabitsToday,
   completedTasksToday,
   playerName = 'Chasseur',
+  auraShards = 0,
+  auraHistory = [],
   className,
 }: HunterProfilePanelProps) {
   const avatarId = getRankAvatarId(hunterRank);
@@ -217,6 +223,30 @@ export function HunterProfilePanel({
               Trophées
             </span>
           </div>
+        </div>
+
+        {/* Éclats d'Aura (P1-07) : solde et dernières écritures du registre */}
+        <div className="mt-3 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/5 p-3" data-testid="aura-shards">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-[#00E5FF]">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> Éclats d'Aura
+            </span>
+            <span className="text-sm font-black font-orbitron tabular-nums text-foreground">{auraShards} ÉA</span>
+          </div>
+          {auraHistory.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+              {auraHistory.map(e => (
+                <li key={e.id} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="truncate text-muted-foreground">{e.label}</span>
+                  <span className={cn('shrink-0 font-bold tabular-nums', e.amount > 0 ? 'text-emerald-400' : 'text-rose-400')}>
+                    {e.amount > 0 ? '+' : ''}{e.amount}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-[11px] text-muted-foreground">Réclame des quêtes pour gagner tes premiers éclats.</p>
+          )}
         </div>
       </div>
     </div>

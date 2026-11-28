@@ -8,6 +8,7 @@ import {
 } from './storageTransaction';
 import { migrateV2ToV3 } from './migration';
 import { validateStorageInvariants } from '../utils/questValidation';
+import { ensureAuraLedger } from '../utils/auraLedger';
 
 /**
  * Sauvegarde manuelle du joueur (P0-05) : export et import de fichier JSON.
@@ -125,6 +126,7 @@ export function parseStorageImport(text: string): StorageImportResult {
     if (!inv.isValid) {
       return { ok: false, error: `IMPORT_INVALID_DATA: ${inv.errors.slice(0, 3).join(' ; ')}` };
     }
+    ensureAuraLedger(candidate);
     return { ok: true, storage: candidate, summary: summarizeStorage(candidate), migratedFromV2: false };
   }
 

@@ -107,3 +107,14 @@ export interface UserCosmeticsInventory {
     themeSkin?: string;
   };
 }
+
+// === 7. REGISTRE DES ÉCLATS D'AURA (P1-07) ===
+export type AuraTransactionType = 'quest_reward' | 'shop_purchase' | 'migration_opening';
+
+export interface AuraTransaction {
+  id: string;                         // Identifiant unique de l'écriture
+  type: AuraTransactionType;
+  amount: number;                     // Montant signé : > 0 crédit, < 0 dépense
+  sourceId: string;                   // Quête récompensée, objet acheté, ou "opening"
+  atUtc: string;                      // Horodatage ISO
+}

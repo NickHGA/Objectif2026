@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (293 tests au 2026-11-28 après P1-06 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (303 tests au 2026-11-28 après P1-07 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -50,6 +50,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 ### Économie et cosmétiques
 - Éclats d'Aura (ÉA) distincts de l'XP. Cosmétiques obtenus par quêtes et boutique, sans aucun avantage de gameplay.
 - Inventaire cosmétique séparé de `AppSettings`. Aucun achat en argent réel.
+- Registre des ÉA (P1-07) : `storage.auraLedger` (champ optionnel du stockage V3, sans changement de version). Tout mouvement d'ÉA passe par `appendAuraTransaction` (`utils/auraLedger.ts`) ; `auraShards` = somme du registre, jamais négatif, une récompense de quête créditée une fois. Données antérieures : écriture d'ouverture déterministe au chargement.
 
 ### Divers
 - Aucune pénalité d'inactivité.

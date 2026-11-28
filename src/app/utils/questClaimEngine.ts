@@ -10,6 +10,7 @@ import {
 import { canClaimQuest, validateQuestInvariants, validateStorageInvariants } from './questValidation';
 import { executeStorageMutation } from '../storage/storageTransaction';
 import { assertQuestTransition } from './questLifecycle';
+import { ensureAuraLedger, appendAuraTransaction } from './auraLedger';
 
 // ==========================================
 // 1. TYPES DU MOTEUR DE RÉCLAMATION ET PERSISTANCE
@@ -316,12 +317,17 @@ export function applyClaimQuest(
   }
 
   // 9. Attribution des Éclats d'Aura
+  // P1-07 : crédit tracé dans le registre des Éclats d'Aura (solde = somme du registre)
   const auraShardsAwarded = quest.reward?.auraShards ?? 0;
+  ensureAuraLedger(storage);
   if (auraShardsAwarded > 0) {
-    if (!storage.cosmeticsInventory || typeof storage.cosmeticsInventory !== 'object') {
-      storage.cosmeticsInventory = { auraShards: 0, unlockedCosmeticIds: [], equipped: {} };
-    }
-    storage.cosmeticsInventory.auraShards = (storage.cosmeticsInventory.auraShards || 0) + auraShardsAwarded;
+    appendAuraTransaction(storage, {
+      id: crypto.randomUUID(),
+      type: 'quest_reward',
+      amount: auraShardsAwarded,
+      sourceId: quest.id,
+      atUtc: claimedAtUtc
+    });
   }
 
   // 10. Déverrouillage des cosmétiques associés
