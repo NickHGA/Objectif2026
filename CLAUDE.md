@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (226 tests au 2026-11-28 après P0-02 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (240 tests au 2026-11-28 après P1-01 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -53,7 +53,8 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ### Divers
 - Aucune pénalité d'inactivité.
-- Quêtes réclamées archivées à `claimedAtUtc` + 30 × 24 h UTC ; archives conservées sans purge ; allocations historiques indépendantes de l'archivage.
+- Quêtes réclamées archivées à `claimedAtUtc` + 30 × 24 h UTC ; quêtes expirées et refusées archivées de même à `expiredAtUtc` / `declinedAtUtc` + 30 × 24 h (A8) ; archives conservées sans purge ; allocations historiques indépendantes de l'archivage.
+- Une quête `ready_to_claim` (quotidienne comprise) reste réclamable sans limite de temps (A9).
 - Rangs du chasseur : E, D, C, B, A, S, LEGEND.
 
 ## Précautions sur les données

@@ -56,6 +56,19 @@ const RULES: StorageErrorRule[] = [
     matches: hasCode('IMPORT_BACKUP_FAILED'),
     description: { title: 'Import annulé', message: "Tes données actuelles n'ont pas pu être mises à l'abri avant l'import. Rien n'a été modifié.", severity: 'error' },
   },
+  // Cycle de vie des quêtes (P1-01)
+  {
+    matches: hasCode('QUEST_PROPOSAL_EXPIRED'),
+    description: { title: 'Proposition expirée', message: "Cette proposition de quête n'est plus disponible.", severity: 'warning' },
+  },
+  {
+    matches: hasCode('QUEST_CALIBRATION_INVALID'),
+    description: { title: 'Quête non acceptée', message: "La récompense de cette quête est incohérente : elle ne peut pas être acceptée. Rien n'a été modifié.", severity: 'error' },
+  },
+  {
+    matches: hasCode('INVALID_TRANSITION'),
+    description: { title: 'Action impossible', message: "Cette quête n'est plus dans un état qui permet cette action. Rien n'a été modifié.", severity: 'warning' },
+  },
   {
     matches: hasCode('CRITICAL_STORAGE_ERROR'),
     description: {

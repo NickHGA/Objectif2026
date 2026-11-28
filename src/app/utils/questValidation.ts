@@ -201,8 +201,25 @@ export function validateQuestInvariants(
     errors.push(`Rang de quête invalide : "${quest.rank}"`);
   }
 
-  if (!['proposed', 'active', 'ready_to_claim', 'claimed', 'expired'].includes(quest.status)) {
+  if (!['proposed', 'active', 'ready_to_claim', 'claimed', 'expired', 'declined'].includes(quest.status)) {
     errors.push(`Statut de quête invalide : "${quest.status}"`);
+  }
+
+  // Quête refusée (A3, P1-01) : refus daté, jamais acceptée, aucune contribution
+  if (quest.status === 'declined') {
+    if (!quest.declinedAtUtc || isNaN(Date.parse(quest.declinedAtUtc))) {
+      errors.push('Une quête "declined" doit posséder un declinedAtUtc valide');
+    }
+    if (quest.acceptedAtUtc) {
+      errors.push('Une quête "declined" ne peut pas avoir été acceptée (acceptedAtUtc présent)');
+    }
+    const hasContribution = Array.isArray(quest.criteria) &&
+      quest.criteria.some(c => Array.isArray(c?.contributions) && c.contributions.length > 0);
+    if (hasContribution) {
+      errors.push('Une quête "declined" ne peut posséder aucune contribution');
+    }
+  } else if (quest.declinedAtUtc && isNaN(Date.parse(quest.declinedAtUtc))) {
+    errors.push('declinedAtUtc invalide');
   }
 
   // 2. Dates et fenêtres temporelles

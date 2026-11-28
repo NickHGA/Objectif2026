@@ -1231,6 +1231,14 @@ export function validateAllocationInvariants(
     }
   }
 
+  // 2 bis. Aucune allocation vers une quête refusée (A3, P1-01)
+  for (const alloc of [...existingAllocations, ...newAllocations]) {
+    const target = alloc && questsMap.get(alloc.questId);
+    if (target && target.status === 'declined') {
+      errors.push(`Allocation interdite : la quête "${alloc.questId}" est declined (refusée par le joueur)`);
+    }
+  }
+
   // 3. Respect du plafond de calibration annoncée
   const questAllocatedXpMap = new Map<string, number>();
   for (const alloc of [...existingAllocations, ...newAllocations]) {

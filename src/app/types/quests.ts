@@ -3,7 +3,11 @@ import { Domain } from './domain';
 // === 1. ENUMS ET TYPES DE QUÊTES ===
 export type QuestType = 'daily' | 'main';
 export type QuestRank = 'E' | 'D' | 'C' | 'B';
-export type QuestStatus = 'proposed' | 'active' | 'ready_to_claim' | 'claimed' | 'expired';
+/**
+ * Cycle de vie (P1-01). 'declined' (décision A3) : proposition refusée par le joueur,
+ * uniquement depuis 'proposed', sans récompense ni malus. 'claimed', 'expired' et 'declined' sont terminaux.
+ */
+export type QuestStatus = 'proposed' | 'active' | 'ready_to_claim' | 'claimed' | 'expired' | 'declined';
 
 export type QuestCriterionActionType = 
   | 'complete_habit'
@@ -66,6 +70,9 @@ export interface Quest {
   acceptedAtUtc?: string;             // Date d'acceptation explicite par le joueur
   completedAtUtc?: string;            // Date de passage à ready_to_claim
   claimedAtUtc?: string;              // Date de réclamation scellée
+  declinedAtUtc?: string;             // Date du refus explicite par le joueur (A3)
+  expiredAtUtc?: string;              // Date d'expiration d'une proposition (P1-02)
+  generationCycleKey?: string;        // Cycle de génération : date locale (daily) ou semaine ISO locale (main, A3-b)
   
   // Fenêtre temporelle pour Kuhn
   windowStartUtc?: string;            // Borne inférieure (= acceptedAtUtc une fois acceptée)

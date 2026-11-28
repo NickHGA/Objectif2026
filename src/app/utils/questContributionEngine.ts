@@ -12,6 +12,7 @@ import type { Session } from '../types/sessions';
 import { generateActionOccurrenceId } from './actionIdentity';
 import { getTodayDate, toLocalDateKey, isoToLocalDateKey } from './dateUtils';
 import { isCriterionCompleted, areAllCriteriaCompleted } from './questValidation';
+import { assertQuestTransition } from './questLifecycle';
 
 // ==========================================
 // 1. TYPES DU MOTEUR DE CONTRIBUTION
@@ -189,7 +190,8 @@ export function recordActionContribution(
     // 4. Recherche du critère compatible dans cette quête
     if (handledByReactivation) {
       if (contributedToThisQuest && areAllCriteriaCompleted(quest)) {
-        quest.status = 'ready_to_claim';
+        assertQuestTransition(quest.status, 'ready_to_claim', quest.id);
+      quest.status = 'ready_to_claim';
         // Moment réel du passage à ready_to_claim (le recochage), pas la date d'origine de l'occurrence
         quest.completedAtUtc = new Date().toISOString();
         questsCompleted.push(quest);
@@ -238,6 +240,7 @@ export function recordActionContribution(
 
     // 5. Transition d'état : passage à ready_to_claim si tous les critères sont complétés
     if (contributedToThisQuest && areAllCriteriaCompleted(quest)) {
+      assertQuestTransition(quest.status, 'ready_to_claim', quest.id);
       quest.status = 'ready_to_claim';
       quest.completedAtUtc = timestamp;
       questsCompleted.push(quest);
@@ -308,6 +311,7 @@ export function revokeActionContributions(
     // Si la quête était ready_to_claim et que la révocation l'invalide : retour à active
     if (questHadRevocation && quest.status === 'ready_to_claim') {
       if (!areAllCriteriaCompleted(quest)) {
+        assertQuestTransition(quest.status, 'active', quest.id);
         quest.status = 'active';
         quest.completedAtUtc = undefined;
         questsReverted.push(quest);
