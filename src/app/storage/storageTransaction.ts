@@ -1,6 +1,7 @@
 import type { StorageVersioned, StorageVersionedV2 } from './types';
 import { migrateV1ToV2, migrateV2ToV3, createInitialStorage } from './migration';
 import { validateStorageInvariants } from '../utils/questValidation';
+import { ensureAuraLedger } from '../utils/auraLedger';
 
 export const STORAGE_KEY = 'objectif2026-v2';
 export const STORAGE_BACKUP_KEY = 'objectif2026-v2-backup';
@@ -262,7 +263,7 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
           console.warn('[STORAGE RESILIENCE] Restauration réussie depuis le backup V3');
           localStorage.setItem(STORAGE_KEY, backupRaw);
           setLoadReport('restored_from_backup', [], quarantineKey);
-          return backupParsed;
+          return ensureAuraLedger(backupParsed);
         } else if (validateV2StorageStructure(backupParsed)) {
           console.warn('[STORAGE RESILIENCE] Restauration réussie depuis le backup V2 avec migration');
           const v3FromBackup = migrateV2ToV3(backupParsed);
@@ -298,7 +299,9 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
   // Stockage sain : mettre à jour le backup préventif
   backupValidStorage(parsed);
   setLoadReport('ok');
-  return parsed as StorageVersioned;
+  // P1-07 : ouverture du registre ÉA pour les données antérieures (en mémoire ; persistée à la
+  // prochaine écriture). Déterministe et sans effet sur le solde.
+  return ensureAuraLedger(parsed as StorageVersioned);
 }
 
 /**
@@ -319,7 +322,7 @@ export function parseCrossTabStorage(newValue: string | null): StorageVersioned 
     return null;
   }
   if (isStorageValidV3(parsed)) {
-    return parsed;
+    return ensureAuraLedger(parsed);
   }
   if (validateV2StorageStructure(parsed)) {
     try {

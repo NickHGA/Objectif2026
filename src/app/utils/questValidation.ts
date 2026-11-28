@@ -1,3 +1,4 @@
+import { validateAuraLedger } from './auraLedger';
 import type { 
   Quest, 
   QuestCriterion, 
@@ -486,6 +487,9 @@ export function validateStorageInvariants(storage: StorageVersioned): InvariantV
       }
     }
   }
+
+  // 4. Registre des Éclats d'Aura (P1-07), vérifié seulement s'il existe
+  errors.push(...validateAuraLedger(storage));
 
   return {
     isValid: errors.length === 0,

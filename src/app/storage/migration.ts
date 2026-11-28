@@ -369,6 +369,7 @@ export function createInitialStorage(): StorageVersioned {
       unlockedCosmeticIds: [],
       equipped: {},
     },
+    auraLedger: [],
     settings: {
       theme: 'dark-default',
       notifications: false,
@@ -437,6 +438,7 @@ export function migrateV2ToV3(
       unlockedCosmeticIds: [],
       equipped: {},
     },
+    auraLedger: [],
 
     settings: v2.settings ? { ...v2.settings } : {
       theme: 'dark-default',
