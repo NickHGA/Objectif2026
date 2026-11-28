@@ -1,7 +1,8 @@
 import { Goal, Activity, DailyLog } from '../types';
 import { isActivityScheduledForDate } from './penaltyUtils';
+import { getTodayDate, toLocalDateKey, addDaysToDateKey } from './dateUtils';
 
-export const getActiveGoal = (goals: Goal[], date: string = new Date().toISOString().split('T')[0]): Goal | undefined => {
+export const getActiveGoal = (goals: Goal[], date: string = getTodayDate()): Goal | undefined => {
   return goals.find(goal => {
     const currentDate = new Date(date);
     const startDate = new Date(goal.startDate);
@@ -15,15 +16,17 @@ export const calculateGoalProgress = (
   activities: Activity[],
   logs: DailyLog[]
 ): { current: number; total: number; rate: number } => {
-  const startDate = new Date(goal.startDate);
-  const endDate = new Date(goal.endDate);
+  // Jours calendaires de la période (clés "YYYY-MM-DD"), sans arithmétique en heures
+  const isDateKey = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value);
+  const startKey = isDateKey(goal.startDate) ? goal.startDate.slice(0, 10) : '';
+  const endKey = isDateKey(goal.endDate) ? goal.endDate.slice(0, 10) : '';
   
   let totalScheduled = 0;
   let totalCompleted = 0;
   
   // Iterate through each day in the goal period
-  for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-    const dateStr = d.toISOString().split('T')[0];
+  for (let dateStr = startKey; startKey && endKey && dateStr <= endKey; dateStr = addDaysToDateKey(dateStr, 1)) {
+    const d = new Date(dateStr);
     
     // Count scheduled activities for this day
     const scheduledCount = activities.filter(a => 
@@ -71,8 +74,8 @@ export const createWeeklyGoal = (targetRate: number): Goal => {
     milestones: [],
     type: 'weekly',
     targetRate,
-    startDate: monday.toISOString().split('T')[0],
-    endDate: sunday.toISOString().split('T')[0],
+    startDate: toLocalDateKey(monday),
+    endDate: toLocalDateKey(sunday),
     createdAt: new Date().toISOString(),
   };
 };
@@ -92,8 +95,8 @@ export const createMonthlyGoal = (targetRate: number): Goal => {
     milestones: [],
     type: 'monthly',
     targetRate,
-    startDate: firstDay.toISOString().split('T')[0],
-    endDate: lastDay.toISOString().split('T')[0],
+    startDate: toLocalDateKey(firstDay),
+    endDate: toLocalDateKey(lastDay),
     createdAt: new Date().toISOString(),
   };
 };
@@ -112,7 +115,7 @@ export const predictMonthlyCompletion = (
   
   // Calculate for days that have passed
   for (let d = new Date(firstDay); d <= today; d.setDate(d.getDate() + 1)) {
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = toLocalDateKey(d);
     daysPassed++;
     
     const scheduledCount = activities.filter(a => 

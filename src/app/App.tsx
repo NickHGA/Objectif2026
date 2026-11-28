@@ -30,7 +30,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { GoalModal } from './components/GoalModal';
 import { DayDetailModal } from './components/DayDetailModal';
 import { BadgeNotification } from './components/BadgeNotification';
-import { getTodayDate } from './utils/dateUtils';
+import { getTodayDate, addDaysToDateKey } from './utils/dateUtils';
 import { checkNewBadges } from './utils/badgeUtils';
 import { applyTheme } from './utils/themeUtils';
 import { calculateLevelInfo, calculateHunterRank } from './utils/auraUtils';
@@ -277,9 +277,7 @@ export default function App() {
       priority: 'high',
       type,
       startDate: today,
-      endDate: new Date(Date.now() + (type === 'weekly' ? 7 : 30) * 86400000)
-        .toISOString()
-        .split('T')[0],
+      endDate: addDaysToDateKey(today, type === 'weekly' ? 7 : 30),
       status: 'active',
       milestones: [
         { id: crypto.randomUUID(), title: 'Valider 100% sur 3 jours', targetDate: today, achieved: false },

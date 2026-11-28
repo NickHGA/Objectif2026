@@ -9,6 +9,7 @@ import type { XPEvent } from '../types/gamification';
 import type { Domain } from '../types/domain';
 import type { Session } from '../types/sessions';
 import { generateActionOccurrenceId } from './actionIdentity';
+import { getTodayDate, toLocalDateKey } from './dateUtils';
 import { isCriterionCompleted, areAllCriteriaCompleted } from './questValidation';
 
 // ==========================================
@@ -276,7 +277,7 @@ export function applyCompleteHabit(
 ): { updatedStorage: StorageVersioned; xpEvent: XPEvent; actionId: string } {
   const habit = storage.habits.find(h => h.id === habitId);
   const nowIso = new Date().toISOString();
-  const date = customDate || nowIso.split('T')[0];
+  const date = customDate || toLocalDateKey(new Date(nowIso));
 
   const actionId = generateActionOccurrenceId('habit', habitId);
 
@@ -329,7 +330,7 @@ export function applyUncompleteHabit(
   habitId: string,
   customDate?: string
 ): { updatedStorage: StorageVersioned; revokedActionId?: string } {
-  const date = customDate || new Date().toISOString().split('T')[0];
+  const date = customDate || getTodayDate();
   const logIndex = storage.habitLogs.findIndex(l => l.habitId === habitId && l.date === date);
 
   if (logIndex >= 0) {

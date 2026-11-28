@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Project, Domain } from '../types';
 import { DOMAIN_CONFIG } from '../utils/auraUtils';
+import { getTodayDate } from '../utils/dateUtils';
 
 interface ProjectManagerProps {
   projects: Project[];
@@ -60,7 +61,7 @@ export function ProjectManager({
         .filter(Boolean),
       tasks: [],
       progression,
-      startDate: new Date().toISOString().split('T')[0],
+      startDate: getTodayDate(),
       githubUrl: githubUrl.trim() || undefined,
       deploymentUrl: deploymentUrl.trim() || undefined,
     });
