@@ -26,6 +26,9 @@ export const QUEST_TRANSITIONS: Readonly<Record<QuestStatus, readonly QuestStatu
   declined: [],
 };
 
+/** A4 : nombre maximal de quêtes principales en cours (active ou ready_to_claim). */
+export const MAX_ACTIVE_MAIN_QUESTS = 2;
+
 export function canTransitionQuest(from: QuestStatus, to: QuestStatus): boolean {
   return (QUEST_TRANSITIONS[from] || []).includes(to);
 }
@@ -79,6 +82,18 @@ export function acceptQuest(
     const expiresAt = Date.parse(quest.proposalExpiresAtUtc);
     if (!isNaN(expiresAt) && now >= expiresAt) {
       throw new Error(`QUEST_PROPOSAL_EXPIRED: la proposition "${questId}" a expiré le ${quest.proposalExpiresAtUtc}`);
+    }
+  }
+
+  // A4 : au plus MAX_ACTIVE_MAIN_QUESTS quêtes principales en cours (active ou ready_to_claim)
+  if (quest.type === 'main') {
+    const activeMain = (storage.quests || []).filter(
+      q => q && q.id !== quest.id && q.type === 'main' && (q.status === 'active' || q.status === 'ready_to_claim')
+    ).length;
+    if (activeMain >= MAX_ACTIVE_MAIN_QUESTS) {
+      throw new Error(
+        `QUEST_MAIN_LIMIT_REACHED: ${MAX_ACTIVE_MAIN_QUESTS} quêtes principales sont déjà en cours ; termine-en une avant d'en accepter une autre`
+      );
     }
   }
 

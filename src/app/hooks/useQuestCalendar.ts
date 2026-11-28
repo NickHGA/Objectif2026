@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { StorageVersioned } from '../storage/types';
 import type { StorageLoadReport } from '../storage/storageTransaction';
-import { processQuestCalendar, msUntilNextLocalMidnight } from '../utils/questCalendar';
+import { msUntilNextLocalMidnight } from '../utils/questCalendar';
+import { runQuestCycle } from '../utils/questGenerator';
 
 type SetStorage = (
   updater: (prev: StorageVersioned) => StorageVersioned
 ) => Promise<{ success: boolean; error?: string }>;
 
 /**
- * Déclencheurs du traitement calendaire des quêtes (P1-02) : chargement, retour sur l'onglet,
+ * Déclencheurs du cycle des quêtes : report / expiration / archivage (P1-02) puis génération des
+ * propositions (P1-04). Déclenché au chargement, au retour sur l'onglet,
  * minuit local. Le traitement lui-même (processQuestCalendar) est idempotent et ne dépend que de
  * l'instant : ces déclencheurs ne sont qu'une commodité, jamais la source de vérité.
  *
@@ -30,17 +32,17 @@ export function useQuestCalendar(storage: StorageVersioned, setStorage: SetStora
       if (degradedRef.current || running) return;
       const nowUtc = new Date().toISOString();
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const dryRun = processQuestCalendar(JSON.parse(JSON.stringify(storageRef.current)), nowUtc, timeZone);
+      const dryRun = runQuestCycle(JSON.parse(JSON.stringify(storageRef.current)), nowUtc, timeZone);
       if (dryRun.changes === 0) return;
 
       running = true;
       try {
         const res = await setStorage(prev => {
-          processQuestCalendar(prev, nowUtc, timeZone);
+          runQuestCycle(prev, nowUtc, timeZone);
           return prev;
         });
         if (res.success) {
-          console.info(`[QUEST CALENDAR] ${trigger} : ${dryRun.carried.length} reportée(s), ${dryRun.expired.length} expirée(s), ${dryRun.archived.length} archivée(s)`);
+          console.info(`[QUEST CYCLE] ${trigger} : ${dryRun.calendar.carried.length} reportée(s), ${dryRun.calendar.expired.length} expirée(s), ${dryRun.calendar.archived.length} archivée(s), ${dryRun.generated.length} proposée(s)`);
         }
       } finally {
         running = false;
