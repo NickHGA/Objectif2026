@@ -9,6 +9,7 @@ import {
   Calendar,
   Settings,
   Sparkles,
+  ScrollText,
 } from 'lucide-react';
 import { AppView } from '../AppNavigation';
 import { cn } from '../ui/utils';
@@ -33,6 +34,12 @@ const NAV_ITEMS: NavItemConfig[] = [
     label: 'Tableau de bord',
     sublabel: 'Quartier Général',
     icon: LayoutDashboard,
+  },
+  {
+    id: 'quests',
+    label: 'Tableau des Quêtes',
+    sublabel: 'Propositions & Récompenses',
+    icon: ScrollText,
   },
   {
     id: 'habits',

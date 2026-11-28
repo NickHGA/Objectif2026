@@ -28,7 +28,7 @@ export const AURA_SHARDS_BY_RANK: Record<QuestRank, number> = { E: 5, D: 10, C: 
 
 /**
  * Bonus d'XP au-delà de l'XP natif attendu, par rang.
- * VALEURS PROVISOIRES (non arbitrées au 2026-11-28) : à valider par le propriétaire du produit.
+ * Valeurs validées par le propriétaire du produit le 2026-11-28.
  * La calibration (annoncé >= natif attendu) reste garantie quelle que soit la valeur, tant qu'elle est >= 0.
  */
 export const BONUS_XP_BY_RANK: Record<QuestRank, number> = { E: 10, D: 20, C: 40, B: 80 };
