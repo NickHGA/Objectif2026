@@ -810,34 +810,36 @@ test('12. Dévalidation ne supprime JAMAIS l\'XPEvent natif acquis', () => {
   assert.equal(storage.xpEvents[0].value, 15);
 });
 
-test('13. Revalidation produit un nouvel actionId distinct', () => {
+// P0-02 (2026-11-28) : ce test codifiait l'ancienne règle K1 « une revalidation crée un nouvel actionId ».
+// Décision A1 : le recochage de la même occurrence n'est pas une nouvelle action ; son identité reste stable.
+// Partie conservée de l'ancienne règle 3 : deux occurrences distinctes ne partagent jamais d'identifiant.
+test('13. Revalidation : même occurrence = même actionId (A1) ; occurrences distinctes = actionIds distincts', () => {
   const storage = createTestStorage();
-  storage.tasks = [{
-    id: 't_reval',
-    title: 'Tâche Reval',
-    completed: false,
-    domain: 'career',
-    priority: 'low',
-    createdAt: '2026-11-18T00:00:00.000Z'
-  }];
+  storage.tasks = [
+    { id: 't_reval', title: 'Tâche Reval', completed: false, domain: 'career', priority: 'low', createdAt: '2026-11-18T00:00:00.000Z' },
+    { id: 't_other', title: 'Autre tâche', completed: false, domain: 'career', priority: 'low', createdAt: '2026-11-18T00:00:00.000Z' }
+  ];
 
   // 1ère validation
   const run1 = applyCompleteTask(storage, 't_reval');
   const actionId1 = run1.actionId;
 
-  // Dévalidation
+  // Dévalidation puis revalidation de la même occurrence
   applyUncompleteTask(storage, 't_reval');
-
-  // 2ème validation
   const run2 = applyCompleteTask(storage, 't_reval');
   const actionId2 = run2.actionId;
 
-  assert.notEqual(actionId1, actionId2);
+  assert.equal(actionId2, actionId1);
+  assert.equal(run2.alreadyRewarded, true);
+  assert.equal(run2.xpEvent.id, run1.xpEvent.id);
   assert.equal(validateActionIdFormat(actionId1), true);
-  assert.equal(validateActionIdFormat(actionId2), true);
+
+  // Une autre occurrence physique reçoit un identifiant distinct
+  const runOther = applyCompleteTask(storage, 't_other');
+  assert.notEqual(runOther.actionId, actionId1);
   assert.notEqual(
-    parseActionOccurrenceId(actionId1).instanceUuid,
-    parseActionOccurrenceId(actionId2).instanceUuid
+    parseActionOccurrenceId(runOther.actionId).instanceUuid,
+    parseActionOccurrenceId(actionId1).instanceUuid
   );
 });
 

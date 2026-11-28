@@ -3,8 +3,12 @@
  * 
  * Règles d'invariance d'identité :
  * 1. Chaque réalisation physique d'une action possède un actionId unique.
- * 2. Une annulation suivie d'une nouvelle validation crée obligatoirement une nouvelle occurrence (instance UUID distinct).
- * 3. Deux validations successives d'une même tâche ou habitude ne peuvent JAMAIS partager accidentellement le même identifiant.
+ * 2. (Amendée par la décision A1, mission P0-02, 2026-11-28) Une occurrence logique — une habitude à une
+ *    date locale, une tâche — reçoit son actionId à sa première validation. Une annulation suivie d'une
+ *    revalidation de la MÊME occurrence réutilise ce même actionId : ce n'est pas une nouvelle action.
+ *    Sa date réelle de réalisation reste celle de la première validation (A1-b).
+ * 3. Deux occurrences distinctes (habitudes ou dates différentes, tâches différentes) ne peuvent JAMAIS
+ *    partager le même identifiant.
  * 4. L'identifiant d'entité métier (ex: taskId, habitId) ne doit JAMAIS servir seul d'identifiant d'occurrence.
  * 5. Une même occurrence peut contribuer simultanément à plusieurs quêtes distinctes (Funding-Free Claim).
  * 6. Une même occurrence ne peut JAMAIS être comptée deux fois au sein d'une même quête (ni dans le même critère, ni dans deux critères distincts).

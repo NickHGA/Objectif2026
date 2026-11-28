@@ -39,7 +39,7 @@ import { Toaster } from './components/ui/sonner';
 import { toast } from 'sonner';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { tryPersistQuestAllocations } from './utils/allocationFallback';
-import { notifyAllocationWarning } from './utils/storageNotifications';
+import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/storageNotifications';
 import {
   applyCompleteHabit,
   applyUncompleteHabit,
@@ -146,6 +146,7 @@ export default function App() {
   // 1. Toggle Habitude du jour (+15 XP)
   const handleToggleHabit = async (habitId: string) => {
     const allocation: AllocationFailure = {};
+    let sealedQuestCount = 0; // A1-c : quêtes réclamées concernées par un décochage (inchangées)
     const res = await setStorage(prev => {
       const existingLog = (prev.habitLogs || []).find(l => l.habitId === habitId && l.date === today);
       const willBeCompleted = existingLog ? !existingLog.completed : true;
@@ -168,15 +169,19 @@ export default function App() {
         const completedRes = applyCompleteHabit(cloned, habitId, today);
         return persistAllocationsKeepingAction(completedRes.updatedStorage, allocation);
       } else {
-        return applyUncompleteHabit(cloned, habitId, today).updatedStorage;
+        const uncompleteRes = applyUncompleteHabit(cloned, habitId, today);
+        sealedQuestCount = uncompleteRes.sealedQuestIds.length;
+        return uncompleteRes.updatedStorage;
       }
     });
     reportAllocationFailure(res.success, allocation, 'habitude');
+    if (res.success) notifySealedQuestsUnchanged(sealedQuestCount);
   };
 
   // 2. Toggle Tâche (+25 XP)
   const handleToggleTask = async (taskId: string) => {
     const allocation: AllocationFailure = {};
+    let sealedQuestCount = 0; // A1-c : quêtes réclamées concernées par un décochage (inchangées)
     const res = await setStorage(prev => {
       const task = (prev.tasks || []).find(t => t.id === taskId);
       if (!task) return prev;
@@ -199,10 +204,13 @@ export default function App() {
         const completedRes = applyCompleteTask(cloned, taskId);
         return persistAllocationsKeepingAction(completedRes.updatedStorage, allocation);
       } else {
-        return applyUncompleteTask(cloned, taskId).updatedStorage;
+        const uncompleteRes = applyUncompleteTask(cloned, taskId);
+        sealedQuestCount = uncompleteRes.sealedQuestIds.length;
+        return uncompleteRes.updatedStorage;
       }
     });
     reportAllocationFailure(res.success, allocation, 'tâche');
+    if (res.success) notifySealedQuestsUnchanged(sealedQuestCount);
   };
 
   // 3. Ajout / Suppression Tâche

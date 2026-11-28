@@ -21,3 +21,17 @@ export function notifyAllocationWarning(rawError: string): void {
     description: `Ton action est bien sauvegardée, mais le financement XP des quêtes n'a pas pu être recalculé (${d.title.toLowerCase()}). Il sera retenté à ta prochaine action.`,
   });
 }
+
+/**
+ * A1-c (P0-02) : l'action décochée avait servi à une ou plusieurs quêtes déjà réclamées.
+ * Ces quêtes et leurs récompenses restent acquises, sans aucune modification.
+ */
+export function notifySealedQuestsUnchanged(count: number): void {
+  if (count <= 0) return;
+  toast.info('Quête déjà réclamée : rien n\'est retiré', {
+    description:
+      count === 1
+        ? 'Cette action a servi à une quête déjà réclamée. La quête, son XP et ses récompenses restent acquis.'
+        : `Cette action a servi à ${count} quêtes déjà réclamées. Ces quêtes, leur XP et leurs récompenses restent acquis.`,
+  });
+}

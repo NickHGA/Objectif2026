@@ -16,6 +16,13 @@ export interface XPEvent {
   timestamp: string;
   relatedEntityId?: string;
   relatedEntityType?: 'goal' | 'habit' | 'mission' | 'project' | 'domain' | 'task' | 'journal' | 'quest';
+  /**
+   * Clé d'idempotence de l'occurrence récompensée (A1, P0-02) : une occurrence ne génère qu'un XPEvent.
+   * - habitude : "habit:<habitId>:<YYYY-MM-DD local>" ; tâche : "task:<taskId>"
+   *   (réservé aux tâches récurrentes, non implémentées : "task:<taskId>:<dateOccurrence>").
+   * Absente des XPEvents antérieurs à P0-02 : la recherche se replie alors sur type + entité (+ date).
+   */
+  occurrenceKey?: string;
 }
 
 export interface XPLevelResult {
