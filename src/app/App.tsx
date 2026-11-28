@@ -392,8 +392,11 @@ export default function App() {
   };
 
   // 9. Réclamation de Quête Système via claimQuestTransaction (transaction atomique avec verrou)
+  // P1-03 : claimQuestTransaction écrit déjà sur disque dans sa transaction. Le rappel ne doit que
+  // mettre à jour l'état React (setStorageState) : passer setStorage relançait une seconde écriture
+  // transactionnelle complète, qui pouvait échouer après une réclamation déjà enregistrée.
   const handleClaimQuest = async (questId: string) => {
-    return await claimQuestTransaction(questId, setStorage);
+    return await claimQuestTransaction(questId, setStorageState);
   };
 
   const handleSelectDate = (date: string) => {

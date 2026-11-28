@@ -38,7 +38,7 @@ import { notifyMutationFailure } from '../utils/storageNotifications';
 export interface ClaimQuestOutcome {
   success: boolean;
   error?: string;
-  result?: { bonusXp?: number; auraShardsAwarded?: number };
+  result?: { bonusXp?: number; auraShardsAwarded?: number; cosmeticsAwarded?: string[] };
 }
 
 export interface DashboardProps {
@@ -137,9 +137,11 @@ export function Dashboard({
       if (outcome.success) {
         const bonusXp = outcome.result?.bonusXp ?? 0;
         const shards = outcome.result?.auraShardsAwarded ?? 0;
+        const cosmetics = outcome.result?.cosmeticsAwarded?.length ?? 0;
         const gains = [
           bonusXp > 0 ? `+${bonusXp} XP bonus` : null,
           shards > 0 ? `+${shards} ÉA` : null,
+          cosmetics > 0 ? `${cosmetics} objet${cosmetics > 1 ? 's' : ''} débloqué${cosmetics > 1 ? 's' : ''}` : null,
         ].filter(Boolean).join(' · ');
         toast.success('Quête réclamée', gains ? { description: gains } : undefined);
       } else {
