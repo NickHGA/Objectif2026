@@ -31,6 +31,15 @@ import { SystemProgress } from './system/SystemProgress';
 import { SystemBadge } from './system/SystemBadge';
 import { SystemButton } from './system/SystemButton';
 import { cn } from './ui/utils';
+import { toast } from 'sonner';
+import { notifyMutationFailure } from '../utils/storageNotifications';
+
+/** Issue d'une réclamation de quête (forme retournée par claimQuestTransaction). */
+export interface ClaimQuestOutcome {
+  success: boolean;
+  error?: string;
+  result?: { bonusXp?: number; auraShardsAwarded?: number };
+}
 
 export interface DashboardProps {
   habits: Habit[];
@@ -48,7 +57,7 @@ export interface DashboardProps {
   onOpenJournalModal: () => void;
   onOpenSettings: () => void;
   onOpenGoalModal: () => void;
-  onClaimQuest?: (questId: string) => Promise<any> | void;
+  onClaimQuest?: (questId: string) => Promise<ClaimQuestOutcome>;
 }
 
 /**
@@ -124,7 +133,22 @@ export function Dashboard({
     if (!onClaimQuest || claimingQuestId) return;
     setClaimingQuestId(questId);
     try {
-      await onClaimQuest(questId);
+      const outcome = await onClaimQuest(questId);
+      if (outcome.success) {
+        const bonusXp = outcome.result?.bonusXp ?? 0;
+        const shards = outcome.result?.auraShardsAwarded ?? 0;
+        const gains = [
+          bonusXp > 0 ? `+${bonusXp} XP bonus` : null,
+          shards > 0 ? `+${shards} ÉA` : null,
+        ].filter(Boolean).join(' · ');
+        toast.success('Quête réclamée', gains ? { description: gains } : undefined);
+      } else {
+        console.warn('[QUEST CLAIM] Réclamation refusée', questId, outcome.error);
+        notifyMutationFailure(outcome.error);
+      }
+    } catch (err) {
+      console.error('[QUEST CLAIM] Erreur inattendue pendant la réclamation', questId, err);
+      notifyMutationFailure(err instanceof Error ? err.message : String(err));
     } finally {
       setClaimingQuestId(null);
     }
