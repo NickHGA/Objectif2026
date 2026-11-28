@@ -41,6 +41,7 @@ import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { tryPersistQuestAllocations } from './utils/allocationFallback';
 import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/storageNotifications';
 import { findQuestsTargetingEntity } from './utils/questLifecycle';
+import { useQuestCalendar } from './hooks/useQuestCalendar';
 import {
   applyCompleteHabit,
   applyUncompleteHabit,
@@ -54,6 +55,9 @@ import {
 
 export default function App() {
   const [storage, setStorage, setStorageState, loadReport] = useLocalStorage();
+
+  // P1-02 : report des quotidiennes, expiration des propositions, archivage (chargement, retour, minuit)
+  useQuestCalendar(storage, setStorage, loadReport);
 
   // P0-05 : informer le joueur d'une restauration automatique depuis le backup (une fois, au chargement)
   useEffect(() => {
