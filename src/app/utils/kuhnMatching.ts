@@ -387,6 +387,10 @@ export interface KuhnGraphInput<U, V> {
   needs: U[];
   events: V[];
   isCompatible: (event: V, need: U) => boolean;
+  /** Identifiant unique d'un besoin : s'il est fourni, les identifiants vides ou dupliqués sont rejetés. */
+  getNeedId?: (need: U) => string;
+  /** Identifiant unique d'un événement : s'il est fourni, les identifiants vides ou dupliqués sont rejetés. */
+  getEventId?: (event: V) => string;
 }
 
 export interface KuhnGraphResult {
@@ -398,12 +402,65 @@ export interface KuhnGraphResult {
 }
 
 /**
+ * Valide les entrées du couplage avant tout calcul (garde défensive, sans effet sur l'algorithme).
+ * - needs et events doivent être des tableaux, isCompatible une fonction : sinon KUHN_INVALID_INPUT.
+ * - Si getNeedId / getEventId sont fournis : identifiant vide -> KUHN_INVALID_INPUT,
+ *   doublon -> KUHN_DUPLICATE_NEED_ID / KUHN_DUPLICATE_EVENT_ID (un même événement ne peut
+ *   jamais apparaître deux fois, ce qui empêcherait la garantie « 1 événement <= 1 besoin »).
+ */
+function validateKuhnInput<U, V>(input: KuhnGraphInput<U, V>): void {
+  if (!input || typeof input !== 'object') {
+    throw new Error('KUHN_INVALID_INPUT: entrée absente ou non-objet');
+  }
+  const { needs, events, isCompatible, getNeedId, getEventId } = input;
+  if (!Array.isArray(needs)) {
+    throw new Error('KUHN_INVALID_INPUT: needs doit être un tableau');
+  }
+  if (!Array.isArray(events)) {
+    throw new Error('KUHN_INVALID_INPUT: events doit être un tableau');
+  }
+  if (typeof isCompatible !== 'function') {
+    throw new Error('KUHN_INVALID_INPUT: isCompatible doit être une fonction');
+  }
+
+  const checkIds = <T>(items: T[], getId: (item: T) => string, label: string, duplicateCode: string) => {
+    const seen = new Set<string>();
+    for (const item of items) {
+      const id = item === null || item === undefined ? undefined : getId(item);
+      if (typeof id !== 'string' || id.trim() === '') {
+        throw new Error(`KUHN_INVALID_INPUT: ${label} sans identifiant valide`);
+      }
+      if (seen.has(id)) {
+        throw new Error(`${duplicateCode}: identifiant "${id}" présent plusieurs fois`);
+      }
+      seen.add(id);
+    }
+  };
+
+  if (getNeedId !== undefined) {
+    if (typeof getNeedId !== 'function') {
+      throw new Error('KUHN_INVALID_INPUT: getNeedId doit être une fonction');
+    }
+    checkIds(needs, getNeedId, 'besoin', 'KUHN_DUPLICATE_NEED_ID');
+  }
+  if (getEventId !== undefined) {
+    if (typeof getEventId !== 'function') {
+      throw new Error('KUHN_INVALID_INPUT: getEventId doit être une fonction');
+    }
+    checkIds(events, getEventId, 'événement', 'KUHN_DUPLICATE_EVENT_ID');
+  }
+}
+
+/**
  * Exécute l'algorithme de Kuhn pour trouver le couplage de cardinalité maximale.
- * Complexité : O(|U| * |V|), optimal et déterministe.
+ * Complexité : O(|U| * |V|), optimal et déterministe pour un ordre d'entrée donné.
+ * L'ordre canonique des besoins et des événements est fixé par les appelants
+ * (buildQuestFundingNeeds, getCandidateXPEvents).
  */
 export function executeKuhnAlgorithm<U, V>(
   input: KuhnGraphInput<U, V>
 ): KuhnGraphResult {
+  validateKuhnInput(input);
   const { needs, events, isCompatible } = input;
   const numU = needs.length;
   const numV = events.length;
@@ -863,7 +920,9 @@ export function computeQuestXPAllocations(
   const rawKuhn = executeKuhnAlgorithm({
     needs,
     events: candidateEvents,
-    isCompatible: (candidate, need) => isXPEventCompatibleWithNeed(candidate, need, existingAllocations)
+    isCompatible: (candidate, need) => isXPEventCompatibleWithNeed(candidate, need, existingAllocations),
+    getNeedId: need => need.slotId,
+    getEventId: candidate => candidate.event.id
   });
   const rawEval = evaluateMatching(rawKuhn.matchU);
 
