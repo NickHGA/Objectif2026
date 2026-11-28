@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { StorageVersioned } from './types';
-import { recoverOrGetInitialStorage, executeStorageMutation, STORAGE_KEY } from './storageTransaction';
+import {
+  recoverOrGetInitialStorage,
+  executeStorageMutation,
+  getLastLoadReport,
+  parseCrossTabStorage,
+  STORAGE_KEY,
+  type StorageLoadReport,
+} from './storageTransaction';
 import { notifyMutationFailure } from '../utils/storageNotifications';
 
 export { STORAGE_KEY };
@@ -41,19 +48,16 @@ export async function runStorageUpdate(
 
 export function useLocalStorage() {
   const [storage, setStorageState] = useState<StorageVersioned>(recoverOrGetInitialStorage);
+  // Diagnostic du chargement initial (P0-05) : mode dégradé, restauration, quarantaine…
+  const [loadReport, setLoadReport] = useState<StorageLoadReport>(getLastLoadReport);
 
-  // Synchronisation inter-onglets via l'événement natif storage
+  // Synchronisation inter-onglets via l'événement natif storage (P0-05 : valeur validée avant affichage)
   useEffect(() => {
     const handleStorageEvent = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const fresh = JSON.parse(e.newValue);
-          if (fresh && fresh.version === 3) {
-            setStorageState(fresh);
-          }
-        } catch (err) {
-          console.warn('[STORAGE SYNC] Erreur lors de la synchronisation inter-onglets', err);
-        }
+      if (e.key !== STORAGE_KEY) return;
+      const fresh = parseCrossTabStorage(e.newValue);
+      if (fresh) {
+        setStorageState(fresh);
       }
     };
 
@@ -70,9 +74,19 @@ export function useLocalStorage() {
    */
   const setStorage = useCallback(
     (updater: StorageUpdater): Promise<SetStorageResult> =>
-      runStorageUpdate(updater, (nextState) => setStorageState(nextState), notifyMutationFailure),
+      runStorageUpdate(
+        updater,
+        (nextState) => {
+          setStorageState(nextState);
+          // Une écriture réussie a passé la validation complète : les données sont saines.
+          setLoadReport(prev =>
+            prev.status === 'degraded' ? { status: 'ok', issues: [], checkedAtUtc: new Date().toISOString() } : prev
+          );
+        },
+        notifyMutationFailure
+      ),
     []
   );
 
-  return [storage, setStorage, setStorageState] as const;
+  return [storage, setStorage, setStorageState, loadReport] as const;
 }

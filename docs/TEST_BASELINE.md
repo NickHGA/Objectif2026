@@ -2,7 +2,7 @@
 
 ## Référence actuelle (mission TEST-FIX, 2026-11-28)
 
-`npm test` : **199 tests, 199 réussis, 0 échec, code de sortie 0**. `npx tsc --noEmit` exit 0, `npx vite build` OK.
+`npm test` : **199 tests, 199 réussis, 0 échec, code de sortie 0** (TEST-FIX). Après P0-05 : **214 tests, 0 échec** (+ `test_p005_resilience.mjs`, 15 tests). `npx tsc --noEmit` exit 0, `npx vite build` OK.
 
 Tout échec est désormais une régression.
 

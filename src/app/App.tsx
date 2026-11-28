@@ -30,12 +30,14 @@ import { SettingsModal } from './components/SettingsModal';
 import { GoalModal } from './components/GoalModal';
 import { DayDetailModal } from './components/DayDetailModal';
 import { BadgeNotification } from './components/BadgeNotification';
-import { getTodayDate, addDaysToDateKey } from './utils/dateUtils';
+import { getTodayDate, addDaysToDateKey, isoToLocalDateKey } from './utils/dateUtils';
 import { checkNewBadges } from './utils/badgeUtils';
 import { applyTheme } from './utils/themeUtils';
 import { calculateLevelInfo, calculateHunterRank } from './utils/auraUtils';
 import { HunterProfilePanel } from './components/dashboard/HunterProfilePanel';
 import { Toaster } from './components/ui/sonner';
+import { toast } from 'sonner';
+import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { tryPersistQuestAllocations } from './utils/allocationFallback';
 import { notifyAllocationWarning } from './utils/storageNotifications';
 import {
@@ -50,7 +52,19 @@ import {
 } from './utils/questContributionEngine';
 
 export default function App() {
-  const [storage, setStorage, setStorageState] = useLocalStorage();
+  const [storage, setStorage, setStorageState, loadReport] = useLocalStorage();
+
+  // P0-05 : informer le joueur d'une restauration automatique depuis le backup (une fois, au chargement)
+  useEffect(() => {
+    if (loadReport.status === 'restored_from_backup') {
+      toast.warning('Données restaurées', {
+        description:
+          'Tes données enregistrées étaient illisibles : la dernière sauvegarde valide a été restaurée. La version illisible est conservée à part.',
+      });
+    }
+    // Volontairement exécuté une seule fois, au montage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Données V2 natives
   const goals = storage.goals || [];
@@ -389,7 +403,7 @@ export default function App() {
     todayHabitLogs.some(l => l.habitId === h.id && l.completed)
   ).length;
   const completedTasksToday = tasks.filter(
-    t => t.completed && t.completedAt?.startsWith(today)
+    t => t.completed && isoToLocalDateKey(t.completedAt) === today
   ).length;
 
   return (
@@ -401,6 +415,9 @@ export default function App() {
         onNavigate={setCurrentView}
         onOpenSettings={() => setShowSettingsModal(true)}
       />
+
+      {/* P0-05 : état des données (mode lecture seule, quarantaine) */}
+      <StorageStatusBanner report={loadReport} onOpenSettings={() => setShowSettingsModal(true)} />
 
       {/* Squelette de Layout RPG AURA V3 (Sidebar Desktop + Zone Centrale + Slot Droit) */}
       <DashboardLayout
@@ -518,6 +535,8 @@ export default function App() {
           settings={settings}
           onSave={handleSaveSettings}
           onClose={() => setShowSettingsModal(false)}
+          loadReport={loadReport}
+          onImportData={(imported) => setStorage(() => imported)}
         />
       )}
 

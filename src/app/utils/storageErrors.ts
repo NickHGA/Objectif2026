@@ -23,6 +23,39 @@ const hasCode = (code: string) => (raw: string) => raw.includes(code);
  * détectées sur le nom (QuotaExceededError) ou sur le mot « quota » du message navigateur.
  */
 const RULES: StorageErrorRule[] = [
+  // Import de sauvegarde (P0-05) : le fichier est refusé avant toute écriture.
+  {
+    matches: hasCode('IMPORT_EMPTY'),
+    description: { title: 'Fichier vide', message: 'Le fichier choisi est vide.', severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_NOT_JSON'),
+    description: { title: 'Fichier illisible', message: "Ce fichier n'est pas une sauvegarde AURA lisible.", severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_NO_DATA'),
+    description: { title: 'Sauvegarde inexploitable', message: 'Cette sauvegarde ne contient pas de données lisibles.', severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_INVALID_STRUCTURE'),
+    description: { title: 'Sauvegarde incomplète', message: 'Il manque des éléments indispensables dans cette sauvegarde.', severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_INVALID_DATA'),
+    description: { title: 'Sauvegarde incohérente', message: 'Cette sauvegarde contient des données incohérentes et ne peut pas être importée telle quelle.', severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_MIGRATION_FAILED'),
+    description: { title: 'Conversion impossible', message: "Cette sauvegarde d'une ancienne version n'a pas pu être convertie.", severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_UNSUPPORTED'),
+    description: { title: 'Format non reconnu', message: "Ce fichier n'est pas une sauvegarde AURA reconnue.", severity: 'error' },
+  },
+  {
+    matches: hasCode('IMPORT_BACKUP_FAILED'),
+    description: { title: 'Import annulé', message: "Tes données actuelles n'ont pas pu être mises à l'abri avant l'import. Rien n'a été modifié.", severity: 'error' },
+  },
   {
     matches: hasCode('CRITICAL_STORAGE_ERROR'),
     description: {

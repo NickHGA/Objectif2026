@@ -3,14 +3,19 @@ import { AppSettings, Theme } from '../types';
 import { X, Bell, BellOff, Palette, Check, Settings, Clock } from 'lucide-react';
 import { THEMES } from '../utils/themeUtils';
 import { motion, AnimatePresence } from 'framer-motion';
+import { DataSafetyPanel } from './DataSafetyPanel';
+import type { StorageLoadReport } from '../storage/storageTransaction';
+import type { StorageVersioned } from '../storage/types';
 
 interface SettingsModalProps {
   settings: AppSettings;
   onSave: (settings: AppSettings) => void;
   onClose: () => void;
+  loadReport: StorageLoadReport;
+  onImportData: (storage: StorageVersioned) => Promise<{ success: boolean; error?: string }>;
 }
 
-export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
+export function SettingsModal({ settings, onSave, onClose, loadReport, onImportData }: SettingsModalProps) {
   const [localSettings, setLocalSettings] = useState(settings);
 
   const handleSave = () => {
@@ -145,6 +150,9 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
               )}
             </AnimatePresence>
           </section>
+
+          {/* Sauvegarde des données (P0-05) */}
+          <DataSafetyPanel loadReport={loadReport} onImport={onImportData} />
         </div>
 
         <div className="p-6 sm:p-8 bg-muted/30 border-t border-border flex gap-4">
