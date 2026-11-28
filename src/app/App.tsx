@@ -35,6 +35,9 @@ import { checkNewBadges } from './utils/badgeUtils';
 import { applyTheme } from './utils/themeUtils';
 import { calculateLevelInfo, calculateHunterRank } from './utils/auraUtils';
 import { HunterProfilePanel } from './components/dashboard/HunterProfilePanel';
+import { Toaster } from './components/ui/sonner';
+import { tryPersistQuestAllocations } from './utils/allocationFallback';
+import { notifyAllocationWarning } from './utils/storageNotifications';
 import {
   applyCompleteHabit,
   applyUncompleteHabit,
@@ -43,7 +46,6 @@ import {
   applySaveJournalEntry,
   applyAdvanceProject,
   applyCompleteSession,
-  applyPersistQuestAllocations,
   claimQuestTransaction,
 } from './utils/questContributionEngine';
 
@@ -106,9 +108,31 @@ export default function App() {
 
   // === HANDLERS V2 NATIVE ===
 
+  // Repli des allocations de quêtes : l'action du joueur est enregistrée même si l'allocation
+  // échoue. L'updater s'exécute dans la transaction (synchrone) : l'erreur y est seulement
+  // collectée, puis journalisée et signalée après résolution de setStorage.
+  type AllocationFailure = { error?: string };
+
+  const persistAllocationsKeepingAction = (
+    actionStorage: typeof storage,
+    allocation: AllocationFailure
+  ): typeof storage => {
+    const attempt = tryPersistQuestAllocations(actionStorage);
+    allocation.error = attempt.error;
+    return attempt.storage;
+  };
+
+  const reportAllocationFailure = (saved: boolean, allocation: AllocationFailure, source: string) => {
+    // Si la mutation a échoué, rien n'est écrit : l'erreur est déjà signalée par setStorage.
+    if (!saved || !allocation.error) return;
+    console.warn(`[QUEST ALLOCATION] Échec d'allocation après action (${source}), action conservée :`, allocation.error);
+    notifyAllocationWarning(allocation.error);
+  };
+
   // 1. Toggle Habitude du jour (+15 XP)
-  const handleToggleHabit = (habitId: string) => {
-    setStorage(prev => {
+  const handleToggleHabit = async (habitId: string) => {
+    const allocation: AllocationFailure = {};
+    const res = await setStorage(prev => {
       const existingLog = (prev.habitLogs || []).find(l => l.habitId === habitId && l.date === today);
       const willBeCompleted = existingLog ? !existingLog.completed : true;
 
@@ -128,20 +152,18 @@ export default function App() {
 
       if (willBeCompleted) {
         const completedRes = applyCompleteHabit(cloned, habitId, today);
-        try {
-          return applyPersistQuestAllocations(completedRes.updatedStorage).updatedStorage;
-        } catch {
-          return completedRes.updatedStorage;
-        }
+        return persistAllocationsKeepingAction(completedRes.updatedStorage, allocation);
       } else {
         return applyUncompleteHabit(cloned, habitId, today).updatedStorage;
       }
     });
+    reportAllocationFailure(res.success, allocation, 'habitude');
   };
 
   // 2. Toggle Tâche (+25 XP)
-  const handleToggleTask = (taskId: string) => {
-    setStorage(prev => {
+  const handleToggleTask = async (taskId: string) => {
+    const allocation: AllocationFailure = {};
+    const res = await setStorage(prev => {
       const task = (prev.tasks || []).find(t => t.id === taskId);
       if (!task) return prev;
       const willComplete = !task.completed;
@@ -161,15 +183,12 @@ export default function App() {
 
       if (willComplete) {
         const completedRes = applyCompleteTask(cloned, taskId);
-        try {
-          return applyPersistQuestAllocations(completedRes.updatedStorage).updatedStorage;
-        } catch {
-          return completedRes.updatedStorage;
-        }
+        return persistAllocationsKeepingAction(completedRes.updatedStorage, allocation);
       } else {
         return applyUncompleteTask(cloned, taskId).updatedStorage;
       }
     });
+    reportAllocationFailure(res.success, allocation, 'tâche');
   };
 
   // 3. Ajout / Suppression Tâche
@@ -238,8 +257,9 @@ export default function App() {
     }));
   };
 
-  const handleUpdateProjectProgression = (projectId: string, progression: number) => {
-    setStorage(prev => {
+  const handleUpdateProjectProgression = async (projectId: string, progression: number) => {
+    const allocation: AllocationFailure = {};
+    const res = await setStorage(prev => {
       const cloned: typeof prev = {
         ...prev,
         projects: prev.projects.map(p => ({ ...p })),
@@ -252,12 +272,9 @@ export default function App() {
         }))
       };
       const advancedRes = applyAdvanceProject(cloned, projectId, progression);
-      try {
-        return applyPersistQuestAllocations(advancedRes.updatedStorage).updatedStorage;
-      } catch {
-        return advancedRes.updatedStorage;
-      }
+      return persistAllocationsKeepingAction(advancedRes.updatedStorage, allocation);
     });
+    reportAllocationFailure(res.success, allocation, 'projet');
   };
 
   const handleDeleteProject = (id: string) => {
@@ -293,9 +310,10 @@ export default function App() {
   };
 
   // 7. Journal du jour (+20 XP)
-  const handleSaveJournal = (mood: any, noteText: string, customDate?: string) => {
+  const handleSaveJournal = async (mood: any, noteText: string, customDate?: string) => {
     const targetDate = customDate || today;
-    setStorage(prev => {
+    const allocation: AllocationFailure = {};
+    const res = await setStorage(prev => {
       const cloned: typeof prev = {
         ...prev,
         journalEntries: prev.journalEntries.map(j => ({ ...j })),
@@ -309,12 +327,9 @@ export default function App() {
         }))
       };
       const savedRes = applySaveJournalEntry(cloned, { date: targetDate, mood, reflection: noteText });
-      try {
-        return applyPersistQuestAllocations(savedRes.updatedStorage).updatedStorage;
-      } catch {
-        return savedRes.updatedStorage;
-      }
+      return persistAllocationsKeepingAction(savedRes.updatedStorage, allocation);
     });
+    reportAllocationFailure(res.success, allocation, 'journal');
   };
 
   // 8. Sauvegarder Paramètres
@@ -523,6 +538,9 @@ export default function App() {
           onSaveNote={(date, mood, note) => handleSaveJournal(mood, note, date)}
         />
       )}
+
+      {/* Notifications système (erreurs de mutation, réclamations) — montage unique */}
+      <Toaster theme="dark" position="top-center" richColors closeButton />
 
       {/* Notification de badge débloqué */}
       {newBadge && (
