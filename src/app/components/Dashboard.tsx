@@ -31,8 +31,8 @@ import { SystemProgress } from './system/SystemProgress';
 import { SystemBadge } from './system/SystemBadge';
 import { SystemButton } from './system/SystemButton';
 import { cn } from './ui/utils';
-import { toast } from 'sonner';
-import { notifyMutationFailure } from '../utils/storageNotifications';
+import { notifyMutationFailure, notifyClaimOutcome } from '../utils/storageNotifications';
+import { countLiveProposals } from '../utils/questBoardModel';
 
 /** Issue d'une réclamation de quête (forme retournée par claimQuestTransaction). */
 export interface ClaimQuestOutcome {
@@ -53,7 +53,7 @@ export interface DashboardProps {
   onToggleHabit: (habitId: string) => void;
   onToggleTask: (taskId: string) => void;
   onAddTask: (name: string, domain: any) => void;
-  onNavigate: (view: 'dashboard' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar') => void;
+  onNavigate: (view: 'dashboard' | 'quests' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar') => void;
   onOpenJournalModal: () => void;
   onOpenSettings: () => void;
   onOpenGoalModal: () => void;
@@ -129,25 +129,15 @@ export function Dashboard({
     return (quests || []).filter(q => q.status === 'active');
   }, [quests]);
 
+  // P1-05 : propositions en attente, accessibles depuis le Tableau des Quêtes
+  const liveProposalsCount = useMemo(() => countLiveProposals(quests || []), [quests]);
+
   const handleClaim = async (questId: string) => {
     if (!onClaimQuest || claimingQuestId) return;
     setClaimingQuestId(questId);
     try {
       const outcome = await onClaimQuest(questId);
-      if (outcome.success) {
-        const bonusXp = outcome.result?.bonusXp ?? 0;
-        const shards = outcome.result?.auraShardsAwarded ?? 0;
-        const cosmetics = outcome.result?.cosmeticsAwarded?.length ?? 0;
-        const gains = [
-          bonusXp > 0 ? `+${bonusXp} XP bonus` : null,
-          shards > 0 ? `+${shards} ÉA` : null,
-          cosmetics > 0 ? `${cosmetics} objet${cosmetics > 1 ? 's' : ''} débloqué${cosmetics > 1 ? 's' : ''}` : null,
-        ].filter(Boolean).join(' · ');
-        toast.success('Quête réclamée', gains ? { description: gains } : undefined);
-      } else {
-        console.warn('[QUEST CLAIM] Réclamation refusée', questId, outcome.error);
-        notifyMutationFailure(outcome.error);
-      }
+      notifyClaimOutcome(outcome, questId);
     } catch (err) {
       console.error('[QUEST CLAIM] Erreur inattendue pendant la réclamation', questId, err);
       notifyMutationFailure(err instanceof Error ? err.message : String(err));
@@ -427,6 +417,19 @@ export function Dashboard({
       {/* ══════════════════════════════════════════════════════════════════
           SECTION B.2 : QUÊTES DU SYSTÈME & RÉCOMPENSES (ALLOCATIONS XP)
          ══════════════════════════════════════════════════════════════════ */}
+      {liveProposalsCount > 0 && (
+        <button
+          type="button"
+          onClick={() => onNavigate('quests')}
+          className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[#00E5FF]/40 bg-[#00E5FF]/5 px-4 py-3 text-left transition-colors hover:bg-[#00E5FF]/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]"
+        >
+          <span className="text-sm font-bold text-[#E2E8F0]">
+            {liveProposalsCount} proposition{liveProposalsCount > 1 ? 's' : ''} de quête en attente
+          </span>
+          <span className="text-xs font-black uppercase tracking-widest text-[#00E5FF]">Tableau des Quêtes →</span>
+        </button>
+      )}
+
       {(readyToClaimQuests.length > 0 || activeQuests.length > 0) && (
         <SystemPanel
           variant={readyToClaimQuests.length > 0 ? 'gold' : 'purple'}

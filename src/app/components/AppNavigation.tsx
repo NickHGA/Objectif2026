@@ -7,9 +7,10 @@ import {
   TrendingUp,
   Calendar,
   Settings,
+  ScrollText,
 } from 'lucide-react';
 
-export type AppView = 'dashboard' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar';
+export type AppView = 'dashboard' | 'quests' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar';
 
 interface AppNavigationProps {
   currentView: AppView;
@@ -20,6 +21,7 @@ interface AppNavigationProps {
 export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNavigationProps) {
   const navItems: { id: AppView; label: string; icon: any }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'quests', label: 'Quêtes', icon: ScrollText },
     { id: 'habits', label: 'Habitudes', icon: Flame },
     { id: 'tasks', label: 'Tâches', icon: ListTodo },
     { id: 'projects', label: 'Projets', icon: FolderGit2 },

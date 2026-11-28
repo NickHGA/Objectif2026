@@ -40,7 +40,8 @@ import { toast } from 'sonner';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { tryPersistQuestAllocations } from './utils/allocationFallback';
 import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/storageNotifications';
-import { findQuestsTargetingEntity } from './utils/questLifecycle';
+import { findQuestsTargetingEntity, acceptQuestTransaction, declineQuestTransaction } from './utils/questLifecycle';
+import { QuestBoard } from './components/QuestBoard';
 import { useQuestCalendar } from './hooks/useQuestCalendar';
 import {
   applyCompleteHabit,
@@ -395,6 +396,11 @@ export default function App() {
   // P1-03 : claimQuestTransaction écrit déjà sur disque dans sa transaction. Le rappel ne doit que
   // mettre à jour l'état React (setStorageState) : passer setStorage relançait une seconde écriture
   // transactionnelle complète, qui pouvait échouer après une réclamation déjà enregistrée.
+  // P1-05 : acceptation et refus depuis le Quest Board. Comme pour la réclamation, la transaction
+  // écrit sur disque ; le rappel ne fait que mettre à jour l'état React.
+  const handleAcceptQuest = (questId: string) => acceptQuestTransaction(questId, setStorageState);
+  const handleDeclineQuest = (questId: string) => declineQuestTransaction(questId, setStorageState);
+
   const handleClaimQuest = async (questId: string) => {
     return await claimQuestTransaction(questId, setStorageState);
   };
@@ -496,6 +502,15 @@ export default function App() {
             onOpenSettings={() => setShowSettingsModal(true)}
             onOpenGoalModal={() => setShowGoalModal(true)}
             onClaimQuest={handleClaimQuest}
+          />
+        )}
+
+        {currentView === 'quests' && (
+          <QuestBoard
+            storage={storage}
+            onAccept={handleAcceptQuest}
+            onDecline={handleDeclineQuest}
+            onClaim={handleClaimQuest}
           />
         )}
 

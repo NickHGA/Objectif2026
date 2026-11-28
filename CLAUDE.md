@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (273 tests au 2026-11-28 après P1-04 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (282 tests au 2026-11-28 après P1-05 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -57,7 +57,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Une quête `ready_to_claim` (quotidienne comprise) reste réclamable sans limite de temps (A9).
 - Génération (A4) : 2 propositions quotidiennes par jour ; 1 quête principale proposée par projet actif ; au plus 2 quêtes principales actives.
 - Éclats d'Aura par rang de quête (A7) : E = 5, D = 10, C = 20, B = 40.
-- Bonus d'XP par rang (au-delà de l'XP natif attendu) : E + 10, D + 20, C + 40, B + 80 — VALEURS PROVISOIRES, non arbitrées (`BONUS_XP_BY_RANK`, `utils/questGenerator.ts`).
+- Bonus d'XP par rang (au-delà de l'XP natif attendu) : E + 10, D + 20, C + 40, B + 80 — validé le 2026-11-28 (`BONUS_XP_BY_RANK`, `utils/questGenerator.ts`).
 - Rangs du chasseur : E, D, C, B, A, S, LEGEND.
 
 ## Précautions sur les données
