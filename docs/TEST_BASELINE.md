@@ -1,5 +1,46 @@
 # Bilan de référence des tests — AURA V3
 
+## Référence actuelle (mission TEST-FIX, 2026-11-28)
+
+`npm test` : **199 tests, 199 réussis, 0 échec, code de sortie 0**. `npx tsc --noEmit` exit 0, `npx vite build` OK.
+
+Tout échec est désormais une régression.
+
+| Fichier | Tests | Échecs |
+| --- | --- | --- |
+| test_blockers.mjs | 11 | 0 |
+| test_blockers_m313.mjs | 9 | 0 |
+| test_integration_m314.mjs | 5 | 0 |
+| test_p003_local_dates.mjs | 10 | 0 |
+| test_p004_mutation_errors.mjs | 10 | 0 |
+| test_runner_m315.mjs | 10 | 0 |
+| test_runner_m317.mjs | 18 | 0 |
+| test_runner_m3221.mjs | 33 | 0 |
+| test_runner_m3222.mjs | 24 | 0 |
+| test_runner_m3223a.mjs | 49 | 0 |
+| test_runner_m3223b1.mjs | 17 | 0 |
+| test_testfix_kuhn_guard.mjs | 3 | 0 |
+
+### Traitement des 12 échecs historiques
+
+| # | Test | Traitement |
+| --- | --- | --- |
+| 1 | m315 #2 Échec d'écriture | Fixture `createBaseStorage()` passée en V3 : le scénario atteint enfin l'écriture testée ; les assertions « React non notifié, disque intact » sont désormais évaluées et passent |
+| 2–4 | m315 #6–#8 Kuhn | Réécrits sur `executeKuhnAlgorithm` ; mêmes propriétés vérifiées |
+| 5 | m317 #1 Validation stricte | **Option A** : garde d'entrée rétablie dans `executeKuhnAlgorithm` (`KUHN_INVALID_INPUT`) |
+| 6 | m317 #2 Doublons de besoins | Garde rétablie : `KUHN_DUPLICATE_NEED_ID` (ex-`KUHN_DUPLICATE_SLOT_ID`) |
+| 7 | m317 #3 Doublons d'événements | Garde rétablie : `KUHN_DUPLICATE_EVENT_ID` ; prouvée aussi sur le chemin de production (`test_testfix_kuhn_guard.mjs`) |
+| 8–11 | m317 #4–#7 | Réécrits sur `executeKuhnAlgorithm` |
+| 12 | m317 #14 Repli sur stockage initial | Attente `version === 3` au lieu de 2 |
+
+Changement de code associé (option A) : `src/app/utils/kuhnMatching.ts`, fonction `validateKuhnInput` appelée en tête de `executeKuhnAlgorithm`, et accesseurs `getNeedId` / `getEventId` passés par `computeQuestXPAllocations`. L'algorithme de couplage lui-même n'est pas modifié.
+
+Déplacement de propriété documenté : l'ancienne `executeKuhnMaxMatching` triait elle-même les événements ; `executeKuhnAlgorithm` travaille sur l'ordre reçu. L'ordre canonique est fixé par `getCandidateXPEvents` (timestamp puis id) et `buildQuestFundingNeeds`. L'invariance par permutation sur données réelles est vérifiée par `test_runner_m3223a.mjs` #15 ; les tests m315 #7 et m317 #6 vérifient le déterminisme pour un ordre canonique.
+
+---
+
+## Référence historique (mission P0-01)
+
 Établi le 2026-11-28 sur la branche `feat/v3-baseline` (mission P0-01), avant toute modification du code applicatif.
 Commande : `npm test` (Node 22.18.0, `node --test --test-concurrency=1 "test_*.mjs"`).
 

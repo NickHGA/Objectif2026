@@ -34,7 +34,7 @@ const {
   executeStorageMutation
 } = storageModule;
 
-const { executeKuhnMaxMatching } = kuhnModule;
+const { executeKuhnAlgorithm } = kuhnModule;
 const { classifyXPEvent, isEventEligibleForCriteria } = xpModule;
 const { diffCalendarDays, processQuestRollover } = rolloverModule;
 const { calculateLevelInfo } = auraModule;
@@ -121,42 +121,79 @@ const createBaseStorage = () => ({
 // ==========================================
 // 1. TESTS DE CORRECTION ET VALIDATION KUHN (KUHNMATCHING.TS)
 // ==========================================
+// Mission TEST-FIX (2026-11-28) : tests adaptés de executeKuhnMaxMatching ({ slots, events })
+// à executeKuhnAlgorithm ({ needs, events, isCompatible, getNeedId, getEventId }).
+// Le résultat est désormais indexé (matchU / matchV) ; runKuhn le relit en identifiants.
+// L'ordre canonique des entrées est fixé par les appelants de production (buildQuestFundingNeeds,
+// getCandidateXPEvents) : l'invariance par permutation sur données réelles est couverte par
+// test_runner_m3223a.mjs #15 ; ici on vérifie le déterminisme de Kuhn pour un ordre canonique donné.
+
+const runKuhn = ({ needs, events, isCompatible }) => {
+  const res = executeKuhnAlgorithm({
+    needs,
+    events,
+    isCompatible,
+    getNeedId: n => n.slotId,
+    getEventId: e => e.id
+  });
+  const needToEvent = {};
+  const eventToNeed = {};
+  res.matchU.forEach((vIdx, uIdx) => {
+    if (vIdx !== -1) {
+      needToEvent[needs[uIdx].slotId] = events[vIdx].id;
+      eventToNeed[events[vIdx].id] = needs[uIdx].slotId;
+    }
+  });
+  const allocatedEventIds = events.filter((_, vIdx) => res.matchV[vIdx] !== -1).map(e => e.id);
+  const unallocatedEventIds = events.filter((_, vIdx) => res.matchV[vIdx] === -1).map(e => e.id);
+  return {
+    ...res,
+    isFullySatisfied: res.maxMatchCount === needs.length,
+    needToEvent,
+    eventToNeed,
+    allocatedEventIds,
+    unallocatedEventIds
+  };
+};
+
+// Ordre canonique imposé par getCandidateXPEvents (timestamp, puis id) et par les besoins (slotId ici).
+const canonicalEvents = evs => [...evs].sort((a, b) =>
+  a.timestamp !== b.timestamp ? a.timestamp.localeCompare(b.timestamp) : a.id.localeCompare(b.id)
+);
+const canonicalNeeds = ns => [...ns].sort((a, b) => a.slotId.localeCompare(b.slotId));
 
 test('KuhnMatching : Validation stricte des entrées et rejet des structures invalides', () => {
-  // Entrées non-tableaux ou isCompatible invalide
-  assert.throws(() => {
-    executeKuhnMaxMatching({ slots: null, events: [], isCompatible: () => true });
-  }, /KUHN_INVALID_INPUT/);
+  const ok = () => true;
+  assert.throws(() => executeKuhnAlgorithm({ needs: null, events: [], isCompatible: ok }), /KUHN_INVALID_INPUT/);
+  assert.throws(() => executeKuhnAlgorithm({ needs: [], events: null, isCompatible: ok }), /KUHN_INVALID_INPUT/);
+  assert.throws(() => executeKuhnAlgorithm({ needs: [], events: [], isCompatible: null }), /KUHN_INVALID_INPUT/);
+  assert.throws(() => executeKuhnAlgorithm(null), /KUHN_INVALID_INPUT/);
 
-  assert.throws(() => {
-    executeKuhnMaxMatching({ slots: [], events: null, isCompatible: () => true });
-  }, /KUHN_INVALID_INPUT/);
+  // Identifiant de besoin vide ou manquant
+  assert.throws(() => runKuhn({
+    needs: [{ slotId: '', criterionId: 'c1', targetType: 'habit' }],
+    events: [],
+    isCompatible: ok
+  }), /KUHN_INVALID_INPUT/);
+  assert.throws(() => runKuhn({
+    needs: [{ criterionId: 'c1', targetType: 'habit' }],
+    events: [],
+    isCompatible: ok
+  }), /KUHN_INVALID_INPUT/);
 
-  assert.throws(() => {
-    executeKuhnMaxMatching({ slots: [], events: [], isCompatible: null });
-  }, /KUHN_INVALID_INPUT/);
+  // Identifiant d'événement vide ou manquant
+  assert.throws(() => runKuhn({
+    needs: [{ slotId: 's1', criterionId: 'c1', targetType: 'habit' }],
+    events: [{ id: '', type: 'habit_completion', value: 15, timestamp: '2026-11-18T10:00:00Z' }],
+    isCompatible: ok
+  }), /KUHN_INVALID_INPUT/);
 
-  // slotId vide ou manquant
-  assert.throws(() => {
-    executeKuhnMaxMatching({
-      slots: [{ slotId: '', criterionId: 'c1', targetType: 'habit' }],
-      events: [],
-      isCompatible: () => true
-    });
-  }, /KUHN_INVALID_INPUT/);
-
-  // event.id vide ou manquant
-  assert.throws(() => {
-    executeKuhnMaxMatching({
-      slots: [{ slotId: 's1', criterionId: 'c1', targetType: 'habit' }],
-      events: [{ id: '', type: 'habit_completion', value: 15, timestamp: '2026-11-18T10:00:00Z' }],
-      isCompatible: () => true
-    });
-  }, /KUHN_INVALID_INPUT/);
+  // Accesseur d'identifiant non-fonction
+  assert.throws(() => executeKuhnAlgorithm({ needs: [], events: [], isCompatible: ok, getNeedId: 'slotId' }), /KUHN_INVALID_INPUT/);
 });
 
 test('KuhnMatching : Rejet explicite des slot.slotId dupliqués', () => {
-  const slotsWithDuplicate = [
+  const needsWithDuplicate = [
     { slotId: 'slot_dup', criterionId: 'c1', targetType: 'habit' },
     { slotId: 'slot_dup', criterionId: 'c2', targetType: 'habit' }
   ];
@@ -165,12 +202,12 @@ test('KuhnMatching : Rejet explicite des slot.slotId dupliqués', () => {
   ];
 
   assert.throws(() => {
-    executeKuhnMaxMatching({ slots: slotsWithDuplicate, events, isCompatible: () => true });
-  }, /KUHN_DUPLICATE_SLOT_ID.*slot_dup/);
+    runKuhn({ needs: needsWithDuplicate, events, isCompatible: () => true });
+  }, /KUHN_DUPLICATE_NEED_ID.*slot_dup/);
 });
 
 test('KuhnMatching : Rejet explicite des event.id dupliqués', () => {
-  const slots = [
+  const needs = [
     { slotId: 's1', criterionId: 'c1', targetType: 'habit' },
     { slotId: 's2', criterionId: 'c2', targetType: 'habit' }
   ];
@@ -180,40 +217,39 @@ test('KuhnMatching : Rejet explicite des event.id dupliqués', () => {
   ];
 
   assert.throws(() => {
-    executeKuhnMaxMatching({ slots, events: eventsWithDuplicate, isCompatible: () => true });
+    runKuhn({ needs, events: eventsWithDuplicate, isCompatible: () => true });
   }, /KUHN_DUPLICATE_EVENT_ID.*ev_dup/);
 });
 
 test('KuhnMatching : Comportement exact avec entrées vides (slots vides, events vides, ou les deux)', () => {
   // 1. Les deux vides
-  const resBothEmpty = executeKuhnMaxMatching({ slots: [], events: [], isCompatible: () => true });
+  const resBothEmpty = runKuhn({ needs: [], events: [], isCompatible: () => true });
   assert.equal(resBothEmpty.isFullySatisfied, true);
   assert.equal(resBothEmpty.maxMatchCount, 0);
-  assert.equal(resBothEmpty.totalSlotsCount, 0);
+  assert.deepEqual(resBothEmpty.matchU, []);
   assert.deepEqual(resBothEmpty.allocatedEventIds, []);
-  assert.deepEqual(resBothEmpty.unallocatedEvents, []);
+  assert.deepEqual(resBothEmpty.unallocatedEventIds, []);
 
-  // 2. Slots vides avec événements non vides
+  // 2. Besoins vides avec événements non vides
   const events = [{ id: 'ev1', type: 'habit_completion', value: 15, timestamp: '2026-11-18T10:00:00Z' }];
-  const resSlotsEmpty = executeKuhnMaxMatching({ slots: [], events, isCompatible: () => true });
-  assert.equal(resSlotsEmpty.isFullySatisfied, true);
-  assert.equal(resSlotsEmpty.maxMatchCount, 0);
-  assert.equal(resSlotsEmpty.totalSlotsCount, 0);
-  assert.deepEqual(resSlotsEmpty.allocatedEventIds, []);
-  assert.equal(resSlotsEmpty.unallocatedEvents.length, 1);
+  const resNeedsEmpty = runKuhn({ needs: [], events, isCompatible: () => true });
+  assert.equal(resNeedsEmpty.isFullySatisfied, true);
+  assert.equal(resNeedsEmpty.maxMatchCount, 0);
+  assert.deepEqual(resNeedsEmpty.allocatedEventIds, []);
+  assert.deepEqual(resNeedsEmpty.unallocatedEventIds, ['ev1']);
 
-  // 3. Slots non vides avec événements vides
-  const slots = [{ slotId: 's1', criterionId: 'c1', targetType: 'habit' }];
-  const resEventsEmpty = executeKuhnMaxMatching({ slots, events: [], isCompatible: () => true });
+  // 3. Besoins non vides avec événements vides
+  const needs = [{ slotId: 's1', criterionId: 'c1', targetType: 'habit' }];
+  const resEventsEmpty = runKuhn({ needs, events: [], isCompatible: () => true });
   assert.equal(resEventsEmpty.isFullySatisfied, false);
   assert.equal(resEventsEmpty.maxMatchCount, 0);
-  assert.equal(resEventsEmpty.totalSlotsCount, 1);
+  assert.deepEqual(resEventsEmpty.matchU, [-1]);
   assert.deepEqual(resEventsEmpty.allocatedEventIds, []);
-  assert.deepEqual(resEventsEmpty.unallocatedEvents, []);
+  assert.deepEqual(resEventsEmpty.unallocatedEventIds, []);
 });
 
 test('KuhnMatching : Propriété d\'injectivité et de non-double-attribution (1 event <= 1 slot, 1 slot <= 1 event)', () => {
-  const slots = [
+  const needs = [
     { slotId: 's1', criterionId: 'c1', targetType: 'habit' },
     { slotId: 's2', criterionId: 'c2', targetType: 'habit' },
     { slotId: 's3', criterionId: 'c3', targetType: 'habit' }
@@ -224,61 +260,59 @@ test('KuhnMatching : Propriété d\'injectivité et de non-double-attribution (1
     { id: 'e3', type: 'habit_completion', value: 15, timestamp: '2026-11-18T10:10:00Z' }
   ];
 
-  const res = executeKuhnMaxMatching({ slots, events, isCompatible: () => true });
+  const res = runKuhn({ needs, events, isCompatible: () => true });
   assert.equal(res.maxMatchCount, 3);
 
-  // Vérifier qu'aucun événement n'est alloué plus d'une fois
-  const allocatedEvents = Object.values(res.slotToEventMap);
-  const uniqueAllocatedEvents = new Set(allocatedEvents);
-  assert.equal(allocatedEvents.length, uniqueAllocatedEvents.size);
+  // Aucun événement alloué plus d'une fois
+  const allocatedEvents = Object.values(res.needToEvent);
+  assert.equal(allocatedEvents.length, new Set(allocatedEvents).size);
 
-  // Vérifier qu'aucun slot n'a reçu plus d'un événement
-  const allocatedSlots = Object.values(res.eventToSlotMap);
-  const uniqueAllocatedSlots = new Set(allocatedSlots);
-  assert.equal(allocatedSlots.length, uniqueAllocatedSlots.size);
+  // Aucun besoin n'a reçu plus d'un événement
+  const allocatedNeeds = Object.values(res.eventToNeed);
+  assert.equal(allocatedNeeds.length, new Set(allocatedNeeds).size);
+
+  // Cohérence croisée matchU / matchV
+  res.matchU.forEach((vIdx, uIdx) => {
+    if (vIdx !== -1) assert.equal(res.matchV[vIdx], uIdx);
+  });
 });
 
 test('KuhnMatching : Déterminisme absolu face à plusieurs solutions maximales et permutations', () => {
-  // Graphe symétrique admettant 2 couplages maximaux complets :
-  // S1 accepte E1 et E2
-  // S2 accepte E1 et E2
-  // Solutions possibles : (S1-E1, S2-E2) ou (S1-E2, S2-E1).
-  const slotsA = [
+  // Graphe symétrique admettant 2 couplages maximaux complets.
+  const needsA = [
     { slotId: 'slot_1', criterionId: 'c1', targetType: 'habit' },
     { slotId: 'slot_2', criterionId: 'c2', targetType: 'habit' }
   ];
-  const slotsB = [
-    { slotId: 'slot_2', criterionId: 'c2', targetType: 'habit' },
-    { slotId: 'slot_1', criterionId: 'c1', targetType: 'habit' }
-  ];
+  const needsB = [needsA[1], needsA[0]];
 
   const eventsA = [
     { id: 'ev_earlier', type: 'habit_completion', value: 15, timestamp: '2026-11-18T08:00:00Z' },
     { id: 'ev_later', type: 'habit_completion', value: 15, timestamp: '2026-11-18T12:00:00Z' }
   ];
-  const eventsB = [
-    { id: 'ev_later', type: 'habit_completion', value: 15, timestamp: '2026-11-18T12:00:00Z' },
-    { id: 'ev_earlier', type: 'habit_completion', value: 15, timestamp: '2026-11-18T08:00:00Z' }
-  ];
+  const eventsB = [eventsA[1], eventsA[0]];
 
-  const res1 = executeKuhnMaxMatching({ slots: slotsA, events: eventsA, isCompatible: () => true });
-  const res2 = executeKuhnMaxMatching({ slots: slotsB, events: eventsB, isCompatible: () => true });
+  // Même entrée -> même sortie, à l'identique
+  const first = runKuhn({ needs: needsA, events: eventsA, isCompatible: () => true });
+  const again = runKuhn({ needs: needsA, events: eventsA, isCompatible: () => true });
+  assert.deepEqual(first, again);
+
+  // Entrées permutées, remises dans l'ordre canonique des appelants -> même couplage
+  const res1 = runKuhn({ needs: canonicalNeeds(needsA), events: canonicalEvents(eventsA), isCompatible: () => true });
+  const res2 = runKuhn({ needs: canonicalNeeds(needsB), events: canonicalEvents(eventsB), isCompatible: () => true });
 
   assert.equal(res1.maxMatchCount, 2);
   assert.equal(res2.maxMatchCount, 2);
-
-  // Vérifier la stricte égalité des résultats après permutations
   assert.deepEqual(res1.allocatedEventIds, res2.allocatedEventIds);
-  assert.deepEqual(res1.slotToEventMap, res2.slotToEventMap);
-  assert.deepEqual(res1.eventToSlotMap, res2.eventToSlotMap);
+  assert.deepEqual(res1.needToEvent, res2.needToEvent);
+  assert.deepEqual(res1.eventToNeed, res2.eventToNeed);
 
-  // Ordre chronologique déterministe garanti : l'événement le plus matinal en premier
+  // Ordre chronologique : l'événement le plus matinal est attribué au premier besoin
   assert.equal(res1.allocatedEventIds[0], 'ev_earlier');
   assert.equal(res1.allocatedEventIds[1], 'ev_later');
 });
 
 test('KuhnMatching : Cas où le glouton échoue mais Kuhn trouve le couplage maximal', () => {
-  const slots = [
+  const needs = [
     { slotId: 'slot-generic', criterionId: 'c_gen', targetType: 'habit' },
     { slotId: 'slot-specific', criterionId: 'c_spec', targetType: 'habit', targetEntityId: 'habit-special' }
   ];
@@ -287,16 +321,16 @@ test('KuhnMatching : Cas où le glouton échoue mais Kuhn trouve le couplage max
     { id: 'E2', type: 'habit_completion', value: 15, timestamp: '2026-11-18T10:05:00Z', relatedEntityId: 'habit-other', relatedEntityType: 'habit' }
   ];
 
-  const isCompatible = (ev, slot) => {
-    if (slot.targetEntityId) return ev.relatedEntityId === slot.targetEntityId;
+  const isCompatible = (ev, need) => {
+    if (need.targetEntityId) return ev.relatedEntityId === need.targetEntityId;
     return true;
   };
 
-  const res = executeKuhnMaxMatching({ slots, events, isCompatible });
+  const res = runKuhn({ needs, events, isCompatible });
   assert.equal(res.isFullySatisfied, true);
   assert.equal(res.maxMatchCount, 2);
-  assert.equal(res.slotToEventMap['slot-specific'], 'E1');
-  assert.equal(res.slotToEventMap['slot-generic'], 'E2');
+  assert.equal(res.needToEvent['slot-specific'], 'E1');
+  assert.equal(res.needToEvent['slot-generic'], 'E2');
 });
 
 // ==========================================
@@ -471,7 +505,8 @@ test('StorageTransaction : Backup corrompu ET Storage corrompu -> Quarantaine et
 
   const fallback = recoverOrGetInitialStorage();
   assert.equal(validateStorageStructure(fallback), true);
-  assert.equal(fallback.version, 2);
+  // Mission TEST-FIX (2026-11-28) : le stockage initial de repli est en version 3 (V2 attendu auparavant)
+  assert.equal(fallback.version, 3);
 
   // L'original corrompu a été sécurisé en quarantaine
   const qKeys = Array.from(env.store.keys()).filter(k => k.startsWith(STORAGE_QUARANTINE_PREFIX));

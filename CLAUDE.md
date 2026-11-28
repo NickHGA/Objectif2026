@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 12 échecs connus listés dans `docs/TEST_BASELINE.md` ; tout autre échec est une régression.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence (mission TEST-FIX, 2026-11-28) : 199 tests, 0 échec (`docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -78,6 +78,6 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Clôture d'une mission
 
-Objectif atteint, critères d'acceptation remplis, `npm test` sans nouvel échec par rapport à la référence, `npm run typecheck` et `npm run build` verts, aucun défaut critique démontré ouvert.
+Objectif atteint, critères d'acceptation remplis, `npm test` entièrement vert, `npm run typecheck` et `npm run build` verts, aucun défaut critique démontré ouvert.
 
 Rapport : 1) ce qui a été fait ; 2) fichiers modifiés ; 3) tests ajoutés et sortie réelle ; 4) critères d'acceptation vérifiés un par un ; 5) risques résiduels constatés ; 6) points à arbitrer.
