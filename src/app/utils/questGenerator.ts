@@ -164,6 +164,30 @@ function dailyCandidates(storage: StorageVersioned, todayLocal: string): Candida
     });
   }
 
+  // Sessions de focus (P1-06) : proposées seulement si le joueur en a fait récemment ; durée minimale
+  // alignée sur ce qu'il a réellement tenu (25 min au plus, par paliers de 5 min).
+  const recentSessions = (storage.sessions || []).filter(se => {
+    const day = isoToLocalDateKey(se?.endTime || se?.startTime);
+    return !!day && day >= recentFrom && day <= todayLocal && typeof se.duration === 'number' && se.duration >= 1;
+  });
+  if (recentSessions.length > 0) {
+    const longest = Math.max(...recentSessions.map(se => se.duration as number));
+    const minutes = longest >= 25 ? 25 : Math.max(5, Math.floor(longest / 5) * 5);
+    out.push({
+      type: 'daily',
+      title: `Session de focus : ${minutes} min`,
+      description: `Termine une session de focus d'au moins ${minutes} minutes.`,
+      rank: 'E',
+      criterion: {
+        category: 'action_only', actionType: 'complete_session',
+        constraints: { minDurationMinutes: minutes }, targetCount: 1, unitLabel: 'session',
+      },
+      score: 2 + recentSessions.length,
+      diversityKey: 'focus',
+      sortKey: 'session',
+    });
+  }
+
   const journalToday = (storage.journalEntries || []).some(j => j.date === todayLocal);
   if (!journalToday) {
     out.push({

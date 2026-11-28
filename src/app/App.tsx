@@ -42,6 +42,8 @@ import { tryPersistQuestAllocations } from './utils/allocationFallback';
 import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/storageNotifications';
 import { findQuestsTargetingEntity, acceptQuestTransaction, declineQuestTransaction } from './utils/questLifecycle';
 import { QuestBoard } from './components/QuestBoard';
+import { FocusSessionPanel } from './components/FocusSessionPanel';
+import type { Session } from './types/sessions';
 import { useQuestCalendar } from './hooks/useQuestCalendar';
 import {
   applyCompleteHabit,
@@ -398,6 +400,14 @@ export default function App() {
   // transactionnelle complète, qui pouvait échouer après une réclamation déjà enregistrée.
   // P1-05 : acceptation et refus depuis le Quest Board. Comme pour la réclamation, la transaction
   // écrit sur disque ; le rappel ne fait que mettre à jour l'état React.
+  // P1-06 : session de focus terminée -> enregistrement transactionnel ; les quêtes complete_session
+  // progressent (action_only : aucun XP natif). applyCompleteSession est idempotent par session.
+  const handleCompleteSession = (session: Session) =>
+    setStorage(prev => {
+      applyCompleteSession(prev, session);
+      return prev;
+    });
+
   const handleAcceptQuest = (questId: string) => acceptQuestTransaction(questId, setStorageState);
   const handleDeclineQuest = (questId: string) => declineQuestTransaction(questId, setStorageState);
 
@@ -485,6 +495,8 @@ export default function App() {
       >
         {/* Vues de l'application */}
         {currentView === 'dashboard' && (
+          <div className="space-y-6">
+          <FocusSessionPanel onComplete={handleCompleteSession} />
           <Dashboard
             habits={habits}
             habitLogs={habitLogs}
@@ -503,6 +515,7 @@ export default function App() {
             onOpenGoalModal={() => setShowGoalModal(true)}
             onClaimQuest={handleClaimQuest}
           />
+          </div>
         )}
 
         {currentView === 'quests' && (
