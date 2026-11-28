@@ -9,6 +9,7 @@ import {
 } from './kuhnMatching';
 import { canClaimQuest, validateQuestInvariants, validateStorageInvariants } from './questValidation';
 import { executeStorageMutation } from '../storage/storageTransaction';
+import { assertQuestTransition } from './questLifecycle';
 
 // ==========================================
 // 1. TYPES DU MOTEUR DE RÉCLAMATION ET PERSISTANCE
@@ -341,6 +342,7 @@ export function applyClaimQuest(
   }
 
   // 11. Scellement officiel de la quête réclamée
+  assertQuestTransition(quest.status, 'claimed', quest.id);
   quest.status = 'claimed';
   quest.claimedAtUtc = claimedAtUtc;
 

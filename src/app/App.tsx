@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { tryPersistQuestAllocations } from './utils/allocationFallback';
 import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/storageNotifications';
+import { findQuestsTargetingEntity } from './utils/questLifecycle';
 import {
   applyCompleteHabit,
   applyUncompleteHabit,
@@ -239,7 +240,28 @@ export default function App() {
     }));
   };
 
+  // P1-01 : supprimer une entité ciblée par une quête en cours demande confirmation.
+  // Les contributions déjà enregistrées sont conservées ; le critère devient inatteignable.
+  const confirmDeletionOfTargetedEntity = (entityId: string, label: string): boolean => {
+    const targeting = findQuestsTargetingEntity(storage, entityId);
+    if (targeting.length === 0) return true;
+    const names = targeting.map(q => `« ${q.title} »`).join(", ");
+    const ok = window.confirm(
+      `${label} par ${targeting.length === 1 ? "la quête" : "les quêtes"} ${names}.
+
+` +
+      "En cas de suppression, la progression déjà acquise est conservée, mais ce critère ne pourra plus avancer. Supprimer quand même ?"
+    );
+    if (ok) {
+      toast.warning("Critère de quête devenu inatteignable", {
+        description: `${targeting.length} quête(s) ne pourront plus progresser sur ce critère. Leur progression actuelle est conservée.`,
+      });
+    }
+    return ok;
+  };
+
   const handleDeleteTask = (id: string) => {
+    if (!confirmDeletionOfTargetedEntity(id, "Cette tâche est utilisée")) return;
     setStorage(prev => ({
       ...prev,
       tasks: prev.tasks.filter(t => t.id !== id),
@@ -259,6 +281,7 @@ export default function App() {
   };
 
   const handleDeleteHabit = (id: string) => {
+    if (!confirmDeletionOfTargetedEntity(id, "Cette habitude est utilisée")) return;
     setStorage(prev => ({
       ...prev,
       habits: prev.habits.filter(h => h.id !== id),
@@ -300,6 +323,7 @@ export default function App() {
   };
 
   const handleDeleteProject = (id: string) => {
+    if (!confirmDeletionOfTargetedEntity(id, "Ce projet est utilisé")) return;
     setStorage(prev => ({
       ...prev,
       projects: prev.projects.filter(p => p.id !== id),

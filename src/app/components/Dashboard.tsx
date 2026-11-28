@@ -510,11 +510,22 @@ export function Dashboard({
                   {quest.criteria.map(crit => {
                     const activeCount = crit.contributions.filter(c => c.status === 'active').length;
                     const progressPercent = Math.min(100, Math.round((activeCount / crit.targetCount) * 100));
+                    // P1-01 : entité ciblée supprimée -> critère inatteignable (progression acquise conservée)
+                    const targetId = crit.constraints?.targetEntityId;
+                    const targetPool: { id: string }[] | null =
+                      crit.actionType === 'complete_habit' ? habits :
+                      crit.actionType === 'complete_task' ? tasks :
+                      crit.actionType === 'advance_project' ? projects : null;
+                    const isUnreachable = !!targetId && !!targetPool && activeCount < crit.targetCount &&
+                      !targetPool.some(e => e.id === targetId);
                     return (
                       <div key={crit.id} className="space-y-1">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-muted-foreground">
                             {crit.category === 'action_only' ? '⚙️' : '⚡'} {crit.actionType} ({activeCount}/{crit.targetCount} {crit.unitLabel})
+                            {isUnreachable && (
+                              <span className="ml-2 font-bold text-amber-500">· cible supprimée, critère inatteignable</span>
+                            )}
                           </span>
                           <span className="font-bold text-foreground tabular-nums">
                             {progressPercent}%
