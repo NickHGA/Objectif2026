@@ -23,6 +23,17 @@ export const toLocalDateKey = (date: Date = new Date(), timeZone?: string): stri
   return `${get('year')}-${get('month')}-${get('day')}`;
 };
 
+/**
+ * Clé de jour locale d'un instant ISO (ex. completedAt). Retourne null si l'instant est absent ou invalide.
+ * À utiliser à la place de `iso.startsWith(clé)`, qui compare un jour UTC à un jour local.
+ */
+export const isoToLocalDateKey = (iso: string | undefined | null, timeZone?: string): string | null => {
+  if (!iso) return null;
+  const time = Date.parse(iso);
+  if (isNaN(time)) return null;
+  return toLocalDateKey(new Date(time), timeZone);
+};
+
 /** Numéro de jour calendaire absolu d'une clé "YYYY-MM-DD" (indépendant de tout fuseau). */
 const dateKeyToDayNumber = (dateKey: string): number => {
   const [y, m, d] = dateKey.slice(0, 10).split('-').map(Number);

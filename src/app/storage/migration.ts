@@ -4,6 +4,7 @@ import { Goal } from '../types/goals';
 import { Habit, HabitLog } from '../types/habits';
 import { JournalEntry } from '../types/journal';
 import { Badge, XPEvent } from '../types/gamification';
+import { getTodayDate, addDaysToDateKey } from '../utils/dateUtils';
 
 function mapCategoryToDomain(cat?: string): Domain {
   switch (cat) {
@@ -82,7 +83,7 @@ export function migrateV1ToV2(v1Data: any): StorageVersionedV2 {
   const habitLogs: HabitLog[] = v1Logs.map((l: any) => ({
     id: l.id || crypto.randomUUID(),
     habitId: l.activityId,
-    date: l.date || new Date().toISOString().split('T')[0],
+    date: l.date || getTodayDate(),
     completed: !!l.completed,
     actualValue: l.actualValue,
     comment: l.comment,
@@ -92,7 +93,7 @@ export function migrateV1ToV2(v1Data: any): StorageVersionedV2 {
   // Migrer notes vers journalEntries
   const journalEntries: JournalEntry[] = v1Notes.map((n: any) => ({
     id: n.id || crypto.randomUUID(),
-    date: n.date || new Date().toISOString().split('T')[0],
+    date: n.date || getTodayDate(),
     mood: n.mood || 'good',
     accomplishments: [],
     difficulties: [],
@@ -110,8 +111,8 @@ export function migrateV1ToV2(v1Data: any): StorageVersionedV2 {
     domain: 'personal',
     priority: 'medium',
     type: g.type || 'weekly',
-    startDate: g.startDate || new Date().toISOString().split('T')[0],
-    endDate: g.endDate || new Date().toISOString().split('T')[0],
+    startDate: g.startDate || getTodayDate(),
+    endDate: g.endDate || getTodayDate(),
     status: 'active',
     milestones: [],
     targetRate: g.targetRate || 80,
@@ -178,7 +179,7 @@ export function migrateV1ToV2(v1Data: any): StorageVersionedV2 {
 }
 
 export function createInitialStorage(): StorageVersioned {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayDate();
 
   const defaultHabits: Habit[] = [
     {
@@ -289,7 +290,7 @@ export function createInitialStorage(): StorageVersioned {
     priority: 'high',
     type: 'weekly',
     startDate: today,
-    endDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+    endDate: addDaysToDateKey(getTodayDate(), 7),
     status: 'active',
     milestones: [
       { id: 'm-1', title: '7 jours consécutifs validés', targetDate: today, achieved: false },

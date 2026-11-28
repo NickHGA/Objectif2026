@@ -8,6 +8,53 @@ export const STORAGE_QUARANTINE_PREFIX = 'objectif2026-v2-quarantine-';
 export const DEFAULT_VERSION = 3;
 
 /**
+ * Diagnostic du dernier chargement du stockage (P0-05).
+ * - ok : données saines lues telles quelles.
+ * - initialized : aucun stockage, stockage initial créé (ou migration V1).
+ * - migrated : stockage V2 migré en V3.
+ * - degraded : structure lisible mais invariants violés ; données affichées telles quelles,
+ *   rien n'est écrit (lecture seule de fait : toute mutation est refusée par la validation).
+ * - restored_from_backup : stockage illisible mis en quarantaine, backup valide restauré.
+ * - reset_after_quarantine : stockage illisible mis en quarantaine, aucun backup valide.
+ */
+export type StorageLoadStatus =
+  | 'ok'
+  | 'initialized'
+  | 'migrated'
+  | 'degraded'
+  | 'restored_from_backup'
+  | 'reset_after_quarantine';
+
+export interface StorageLoadReport {
+  status: StorageLoadStatus;
+  issues: string[];
+  quarantineKey?: string;
+  checkedAtUtc: string;
+}
+
+const MAX_REPORTED_ISSUES = 20;
+
+let lastLoadReport: StorageLoadReport = {
+  status: 'ok',
+  issues: [],
+  checkedAtUtc: new Date(0).toISOString(),
+};
+
+function setLoadReport(status: StorageLoadStatus, issues: string[] = [], quarantineKey?: string): void {
+  lastLoadReport = {
+    status,
+    issues: issues.slice(0, MAX_REPORTED_ISSUES),
+    quarantineKey,
+    checkedAtUtc: new Date().toISOString(),
+  };
+}
+
+/** Rapport du dernier appel à recoverOrGetInitialStorage (copie défensive). */
+export function getLastLoadReport(): StorageLoadReport {
+  return { ...lastLoadReport, issues: [...lastLoadReport.issues] };
+}
+
+/**
  * Lit le snapshot brut directement sur LocalStorage.
  */
 export function readRawStorageString(): string | null {
@@ -132,6 +179,7 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
         if (isStorageValidV3(v3)) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(v3));
           backupValidStorage(v3);
+          setLoadReport('initialized', ['V1_MIGRATED: données V1 migrées en V3']);
           return v3;
         }
       }
@@ -140,12 +188,15 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
     }
 
     const initial = createInitialStorage();
+    const initIssues: string[] = [];
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       backupValidStorage(initial);
-    } catch (e) {
+    } catch (e: any) {
       console.warn('Initial storage write failed', e);
+      initIssues.push(`INITIAL_WRITE_FAILED: ${e?.message || 'écriture impossible'}`);
     }
+    setLoadReport('initialized', initIssues);
     return initial;
   }
 
@@ -167,6 +218,7 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(v3));
         backupValidStorage(v3);
         console.warn('[STORAGE MIGRATION] Migration V2 -> V3 réussie avec succès');
+        setLoadReport('migrated');
         return v3;
       }
     } catch (migErr) {
@@ -174,13 +226,28 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
     }
   }
 
-  // 3. Gestion de la corruption JSON, invalidité structurelle OU violation d'invariants V3
+  // 2.2 Structure V3 lisible mais invariants violés -> MODE DÉGRADÉ (P0-05).
+  // Les données du joueur sont affichées telles quelles. Rien n'est écrit : ni la clé
+  // principale, ni le backup (qui reste le dernier état valide connu), ni de quarantaine.
+  // Toute mutation sera refusée par la validation d'executeStorageMutation (lecture seule),
+  // sauf un import de sauvegarde valide qui remplace l'ensemble par un état sain.
+  if (!isJsonCorrupted && validateStorageStructure(parsed)) {
+    const invariantCheck = validateStorageInvariants(parsed);
+    if (!invariantCheck.isValid) {
+      console.error('[STORAGE RESILIENCE] Invariants violés : chargement en mode dégradé (lecture seule)', invariantCheck.errors);
+      setLoadReport('degraded', invariantCheck.errors);
+      return parsed as StorageVersioned;
+    }
+  }
+
+  // 3. Gestion de la corruption JSON ou de l'invalidité structurelle
   if (isJsonCorrupted || !isStorageValidV3(parsed)) {
     console.error('[STORAGE RESILIENCE] Données corrompues ou invalides détectées dans', STORAGE_KEY);
-    
+
     // Étape 1 : Quarantaine obligatoire. Si elle échoue, on BLOQUE l'écrasement.
+    let quarantineKey: string;
     try {
-      quarantineCorruptedStorage(raw);
+      quarantineKey = quarantineCorruptedStorage(raw);
     } catch (quarantineErr) {
       console.error('[STORAGE RESILIENCE] BLOQUAGE : Impossible de sécuriser les données en quarantaine', quarantineErr);
       throw new Error('CRITICAL_STORAGE_ERROR: Données corrompues mais impossibles à mettre en quarantaine. Écriture bloquée pour éviter toute perte.');
@@ -194,6 +261,7 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
         if (isStorageValidV3(backupParsed)) {
           console.warn('[STORAGE RESILIENCE] Restauration réussie depuis le backup V3');
           localStorage.setItem(STORAGE_KEY, backupRaw);
+          setLoadReport('restored_from_backup', [], quarantineKey);
           return backupParsed;
         } else if (validateV2StorageStructure(backupParsed)) {
           console.warn('[STORAGE RESILIENCE] Restauration réussie depuis le backup V2 avec migration');
@@ -201,6 +269,7 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
           if (isStorageValidV3(v3FromBackup)) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(v3FromBackup));
             backupValidStorage(v3FromBackup);
+            setLoadReport('restored_from_backup', ['BACKUP_V2_MIGRATED'], quarantineKey);
             return v3FromBackup;
           }
         }
@@ -212,16 +281,57 @@ export function recoverOrGetInitialStorage(): StorageVersioned {
     // Étape 3 : Si aucun backup valide n'est disponible, initialiser un stockage par défaut V3
     // (L'original est en sécurité dans la quarantaine)
     const safeInitial = createInitialStorage();
+    const resetIssues: string[] = [];
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(safeInitial));
       backupValidStorage(safeInitial);
-    } catch {}
+    } catch (writeErr: any) {
+      // P0-05 : plus de catch vide. L'original reste en quarantaine ; l'échec est journalisé et
+      // remonté dans le rapport de chargement (affiché au joueur).
+      console.error('[STORAGE RESILIENCE] Écriture du stockage initial impossible après quarantaine', writeErr);
+      resetIssues.push(`INITIAL_WRITE_FAILED: ${writeErr?.message || 'écriture impossible'}`);
+    }
+    setLoadReport('reset_after_quarantine', resetIssues, quarantineKey);
     return safeInitial;
   }
 
   // Stockage sain : mettre à jour le backup préventif
   backupValidStorage(parsed);
+  setLoadReport('ok');
   return parsed as StorageVersioned;
+}
+
+/**
+ * Interprète la valeur reçue d'un autre onglet (événement `storage`) sans jamais faire
+ * confiance à son contenu (P0-05). Retourne un stockage V3 valide à afficher, ou null :
+ * - V3 valide (structure + invariants) : accepté tel quel ;
+ * - V2 valide (onglet resté sur une ancienne version) : migré en mémoire, accepté si valide ;
+ * - JSON corrompu, structure incomplète ou invariants violés : ignoré (null), journalisé.
+ * Aucune écriture : seul l'onglet qui a écrit reste responsable du disque.
+ */
+export function parseCrossTabStorage(newValue: string | null): StorageVersioned | null {
+  if (!newValue) return null;
+  let parsed: any;
+  try {
+    parsed = JSON.parse(newValue);
+  } catch (err) {
+    console.warn('[STORAGE SYNC] Valeur inter-onglets illisible ignorée', err);
+    return null;
+  }
+  if (isStorageValidV3(parsed)) {
+    return parsed;
+  }
+  if (validateV2StorageStructure(parsed)) {
+    try {
+      const migrated = migrateV2ToV3(parsed);
+      if (isStorageValidV3(migrated)) return migrated;
+    } catch (err) {
+      console.warn('[STORAGE SYNC] Migration en mémoire impossible, valeur ignorée', err);
+      return null;
+    }
+  }
+  console.warn('[STORAGE SYNC] Valeur inter-onglets invalide ignorée (structure ou invariants)');
+  return null;
 }
 
 /**
