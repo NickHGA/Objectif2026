@@ -1,7 +1,7 @@
 import { Badge, Activity, DailyLog, DailyNote, Goal, Category } from '../types';
 import { calculateStats } from './statsUtils';
 import { isActivityScheduledForDate, calculatePenalties } from './penaltyUtils';
-import { getTodayDate, getDateRange } from './dateUtils';
+import { getTodayDate, getDateRange, toLocalDateKey } from './dateUtils';
 
 export interface BadgeDefinition {
   type: Badge['type'];
@@ -227,8 +227,8 @@ export const checkNewBadges = (
   const lastSun = new Date(lastSat);
   lastSun.setDate(lastSun.getDate() + 1); // Last Sun
 
-  const satStr = lastSat.toISOString().split('T')[0];
-  const sunStr = lastSun.toISOString().split('T')[0];
+  const satStr = toLocalDateKey(lastSat);
+  const sunStr = toLocalDateKey(lastSun);
 
   const satLogs = logs.filter(l => l.date === satStr && l.completed);
   const sunLogs = logs.filter(l => l.date === sunStr && l.completed);
@@ -247,7 +247,7 @@ export const checkNewBadges = (
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const dStr = d.toISOString().split('T')[0];
+    const dStr = toLocalDateKey(d);
     if (notes.some(n => n.date === dStr)) noteStreak++;
     else break;
   }
@@ -256,7 +256,7 @@ export const checkNewBadges = (
   // Insubmersible
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().split('T')[0];
+  const yesterdayStr = toLocalDateKey(yesterday);
   const yesterdayLogs = logs.filter(l => l.date === yesterdayStr && l.completed);
   const todayLogs = logs.filter(l => l.date === today && l.completed);
   const yesterdaySched = activities.filter(a => isActivityScheduledForDate(a, yesterdayStr));

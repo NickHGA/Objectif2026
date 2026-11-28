@@ -1,5 +1,5 @@
 import { Activity, DailyLog, Stats, Category } from '../types';
-import { getTodayDate, getDateRange } from './dateUtils';
+import { getTodayDate, getDateRange, toLocalDateKey } from './dateUtils';
 
 export const calculateStats = (
   activities: Activity[],
@@ -65,7 +65,7 @@ const calculateStreak = (activities: Activity[], logs: DailyLog[]): number => {
   for (let i = 0; i < 365; i++) {
     const checkDate = new Date(today);
     checkDate.setDate(checkDate.getDate() - i);
-    const dateStr = checkDate.toISOString().split('T')[0];
+    const dateStr = toLocalDateKey(checkDate);
     
     const dayLogs = logs.filter(log => log.date === dateStr);
     const completedCount = dayLogs.filter(log => log.completed).length;

@@ -1,4 +1,5 @@
 import { Activity, DailyLog, Penalty } from '../types';
+import { addDaysToDateKey } from './dateUtils';
 
 export const calculatePenalties = (
   activities: Activity[],
@@ -6,7 +7,6 @@ export const calculatePenalties = (
   date: string
 ): Penalty[] => {
   const penalties: Penalty[] = [];
-  const currentDate = new Date(date);
 
   activities.forEach(activity => {
     const penaltyDays = activity.penaltyDays || 3;
@@ -15,9 +15,8 @@ export const calculatePenalties = (
 
     // Check the last penaltyDays days for missed activities
     for (let i = 1; i <= penaltyDays; i++) {
-      const checkDate = new Date(currentDate);
-      checkDate.setDate(checkDate.getDate() - i);
-      const checkDateStr = checkDate.toISOString().split('T')[0];
+      const checkDateStr = addDaysToDateKey(date, -i);
+      const checkDate = new Date(checkDateStr);
 
       // Don't apply penalty for days before activity was created
       if (checkDate < activityCreatedDate) {
@@ -36,13 +35,11 @@ export const calculatePenalties = (
 
       if (!log || !log.completed) {
         // Activity was missed, add penalty
-        const endDate = new Date(currentDate);
-        endDate.setDate(endDate.getDate() + (penaltyDays - i));
 
         penalties.push({
           activityId: activity.id,
           startDate: checkDateStr,
-          endDate: endDate.toISOString().split('T')[0],
+          endDate: addDaysToDateKey(date, penaltyDays - i),
           missedDate: checkDateStr,
           increaseValue: penaltyIncrease,
         });

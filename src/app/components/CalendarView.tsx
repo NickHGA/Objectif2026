@@ -2,6 +2,7 @@ import { Activity, DailyLog } from '../types';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { isActivityScheduledForDate } from '../utils/penaltyUtils';
+import { getTodayDate, toLocalDateKey } from '../utils/dateUtils';
 
 interface CalendarViewProps {
   activities: Activity[];
@@ -39,7 +40,7 @@ export function CalendarView({ activities, logs, onNavigate, onSelectDate }: Cal
   const getDayStatus = (date: Date | null) => {
     if (!date) return null;
 
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = toLocalDateKey(date);
     const scheduledActivities = activities.filter(a =>
       isActivityScheduledForDate(a, dateStr) &&
       new Date(a.createdAt) <= date
@@ -66,7 +67,7 @@ export function CalendarView({ activities, logs, onNavigate, onSelectDate }: Cal
 
   const days = getDaysInMonth(currentMonth);
   const monthName = currentMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayDate();
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-500">
@@ -139,7 +140,7 @@ export function CalendarView({ activities, logs, onNavigate, onSelectDate }: Cal
                 return <div key={index} className="aspect-square" />;
               }
 
-              const dateStr = date.toISOString().split('T')[0];
+              const dateStr = toLocalDateKey(date);
               const status = getDayStatus(date);
               const isToday = dateStr === today;
               const isFuture = date > new Date();
