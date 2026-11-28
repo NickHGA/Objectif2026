@@ -2,7 +2,7 @@
 
 ## Référence actuelle (mission TEST-FIX, 2026-11-28)
 
-`npm test` : **199 tests, 199 réussis, 0 échec, code de sortie 0** (TEST-FIX). Après P0-05 : **214 tests, 0 échec** (+ `test_p005_resilience.mjs`, 15 tests). Après P0-02 : **226 tests, 0 échec** (+ `test_p002_one_reward.mjs`, 12 tests ; test m3222 #13 réécrit car il codifiait l’ancienne règle K1). Après P1-01 : **240 tests, 0 échec** (+ `test_p101_lifecycle.mjs`, 14 tests). Après P1-02 : **253 tests, 0 échec** (+ `test_p102_calendar.mjs`, 13 tests). Après P1-03 : **259 tests, 0 échec** (+ `test_p103_claim_closure.mjs`, 6 tests). `npx tsc --noEmit` exit 0, `npx vite build` OK.
+`npm test` : **199 tests, 199 réussis, 0 échec, code de sortie 0** (TEST-FIX). Après P0-05 : **214 tests, 0 échec** (+ `test_p005_resilience.mjs`, 15 tests). Après P0-02 : **226 tests, 0 échec** (+ `test_p002_one_reward.mjs`, 12 tests ; test m3222 #13 réécrit car il codifiait l’ancienne règle K1). Après P1-01 : **240 tests, 0 échec** (+ `test_p101_lifecycle.mjs`, 14 tests). Après P1-02 : **253 tests, 0 échec** (+ `test_p102_calendar.mjs`, 13 tests). Après P1-03 : **259 tests, 0 échec** (+ `test_p103_claim_closure.mjs`, 6 tests). Après P1-04 : **273 tests, 0 échec** (+ `test_p104_generator.mjs`, 14 tests). `npx tsc --noEmit` exit 0, `npx vite build` OK.
 
 Tout échec est désormais une régression.
 

@@ -58,6 +58,10 @@ const RULES: StorageErrorRule[] = [
   },
   // Cycle de vie des quêtes (P1-01)
   {
+    matches: hasCode('QUEST_MAIN_LIMIT_REACHED'),
+    description: { title: 'Trop de quêtes principales', message: 'Tu as déjà 2 quêtes principales en cours. Termine-en une avant d\'en accepter une nouvelle.', severity: 'warning' },
+  },
+  {
     matches: hasCode('QUEST_PROPOSAL_EXPIRED'),
     description: { title: 'Proposition expirée', message: "Cette proposition de quête n'est plus disponible.", severity: 'warning' },
   },
