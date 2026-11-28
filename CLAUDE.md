@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (214 tests au 2026-11-28 après P0-05 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (226 tests au 2026-11-28 après P0-02 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -45,7 +45,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Décocher annule l'état de validation et peut révoquer des contributions ; ne retire jamais d'XP. Recocher la même occurrence ne crédite rien.
 - Identité d'occurrence stable (même actionId) ; sa date réelle = première validation. Une réactivation de contribution ne contourne jamais la fenêtre d'éligibilité : une occurrence antérieure à l'acceptation d'une quête ne compte jamais pour elle.
 - Décocher une action ayant servi à une quête réclamée est permis ; la quête, ses contributions, ses allocations, ses XP et récompenses restent strictement inchangés ; avertissement affiché au joueur.
-- NB : au 2026-11-28, le code n'applique pas encore A1 (mission P0-02) ; l'en-tête de `actionIdentity.ts` décrit l'ancienne règle.
+- Implémentation (P0-02) : `XPEvent.occurrenceKey` (`habit:<id>:<date locale>`, `task:<id>`), `findAwardedXpEvent` avec repli pour les anciens XPEvents, `lastActionId` conservé au décochage, réactivation des contributions révoquées, révocation limitée aux quêtes `active`/`ready_to_claim` avec libération de leurs allocations provisoires.
 
 ### Économie et cosmétiques
 - Éclats d'Aura (ÉA) distincts de l'XP. Cosmétiques obtenus par quêtes et boutique, sans aucun avantage de gameplay.

@@ -1,15 +1,16 @@
 import type { StorageVersioned } from '../storage/types';
-import type { 
-  Quest, 
-  QuestCriterion, 
-  CriterionContribution, 
-  QuestCriterionActionType 
+import type {
+  Quest,
+  QuestCriterion,
+  CriterionContribution,
+  QuestCriterionActionType,
+  QuestAllocationRecord
 } from '../types/quests';
 import type { XPEvent } from '../types/gamification';
 import type { Domain } from '../types/domain';
 import type { Session } from '../types/sessions';
 import { generateActionOccurrenceId } from './actionIdentity';
-import { getTodayDate, toLocalDateKey } from './dateUtils';
+import { getTodayDate, toLocalDateKey, isoToLocalDateKey } from './dateUtils';
 import { isCriterionCompleted, areAllCriteriaCompleted } from './questValidation';
 
 // ==========================================
@@ -37,6 +38,10 @@ export interface RevocationResult {
   updatedStorage: StorageVersioned;
   revokedContributions: CriterionContribution[];
   questsReverted: Quest[];
+  /** Allocations provisoires (quêtes non réclamées) libérées avec les contributions révoquées (D1). */
+  releasedAllocations: QuestAllocationRecord[];
+  /** Quêtes réclamées ou archivées auxquelles l'occurrence a contribué : laissées intactes (A1-c). */
+  sealedQuestIds: string[];
 }
 
 // ==========================================
@@ -156,8 +161,41 @@ export function recordActionContribution(
       continue;
     }
 
-    // 4. Recherche du critère compatible dans cette quête
+    // 3 bis. Recochage d'une occurrence déjà connue (A1, A1-b, P0-02) : la contribution révoquée
+    // est RÉACTIVÉE (même id, même nativeXpEventId, contributedAtUtc d'origine), jamais recréée.
+    // La fenêtre a été vérifiée à l'étape 2 sur la date réelle de l'occurrence (payload.timestampUtc
+    // = première validation), pas sur l'heure du recochage.
     let contributedToThisQuest = false;
+    let handledByReactivation = false;
+    for (const crit of (quest.criteria || [])) {
+      const revoked = (crit.contributions || []).find(
+        cb => cb.actionId === payload.actionId && cb.status === 'revoked'
+      );
+      if (!revoked) continue;
+      handledByReactivation = true; // l'occurrence appartient déjà à ce critère : jamais de seconde contribution
+      if (isCriterionCompleted(crit)) break; // critère déjà rempli par d'autres occurrences
+      if (crit.category === 'xp_funded') {
+        const eventStillValid = (storage.xpEvents || []).some(
+          e => e.id === revoked.nativeXpEventId && typeof e.value === 'number' && e.value > 0
+        );
+        if (!eventStillValid) break;
+      }
+      revoked.status = 'active';
+      contributionsCreated.push(revoked);
+      contributedToThisQuest = true;
+      break;
+    }
+
+    // 4. Recherche du critère compatible dans cette quête
+    if (handledByReactivation) {
+      if (contributedToThisQuest && areAllCriteriaCompleted(quest)) {
+        quest.status = 'ready_to_claim';
+        // Moment réel du passage à ready_to_claim (le recochage), pas la date d'origine de l'occurrence
+        quest.completedAtUtc = new Date().toISOString();
+        questsCompleted.push(quest);
+      }
+      continue;
+    }
     for (const crit of (quest.criteria || [])) {
       // Si le critère est déjà complété, on ne le remplit pas artificiellement
       if (isCriterionCompleted(crit)) {
@@ -219,6 +257,11 @@ export function recordActionContribution(
  * Règles appliquées :
  * - L'XPEvent natif existant n'est JAMAIS supprimé.
  * - Seules les contributions avec actionId correspondant passent à status: 'revoked'.
+ * - D2 (P0-02) : seules les quêtes 'active' et 'ready_to_claim' sont concernées. Une quête réclamée
+ *   (ou archivée) est scellée : ses contributions et ses allocations ne sont jamais modifiées (A1-c) ;
+ *   elle est seulement signalée dans sealedQuestIds pour avertir le joueur.
+ * - D1 (P0-02) : dans la même mutation, les allocations provisoires rattachées aux contributions
+ *   révoquées sont libérées, sinon validateAllocationInvariants bloquerait toute allocation future.
  * - Si une quête était 'ready_to_claim' et que ses critères ne sont plus tous remplis,
  *   son statut repasse à 'active' et completedAtUtc est réinitialisé.
  */
@@ -228,12 +271,28 @@ export function revokeActionContributions(
 ): RevocationResult {
   const revokedContributions: CriterionContribution[] = [];
   const questsReverted: Quest[] = [];
+  const releasedAllocations: QuestAllocationRecord[] = [];
+  const sealedQuestIds: string[] = [];
 
   if (!storage || !Array.isArray(storage.quests) || !actionId) {
-    return { updatedStorage: storage, revokedContributions, questsReverted };
+    return { updatedStorage: storage, revokedContributions, questsReverted, releasedAllocations, sealedQuestIds };
   }
 
+  // Quêtes scellées touchées par cette occurrence : détectées, jamais modifiées.
+  for (const quest of [...storage.quests, ...(storage.archivedQuests || [])]) {
+    if (!quest) continue;
+    const isSealed = quest.status === 'claimed' || (storage.archivedQuests || []).includes(quest);
+    if (!isSealed) continue;
+    const touched = (quest.criteria || []).some(c => (c.contributions || []).some(cb => cb.actionId === actionId));
+    if (touched && !sealedQuestIds.includes(quest.id)) sealedQuestIds.push(quest.id);
+  }
+
+  const revocableQuestIds = new Set<string>();
   for (const quest of storage.quests) {
+    if (!quest || (quest.status !== 'active' && quest.status !== 'ready_to_claim')) {
+      continue; // D2 : proposed, claimed, expired… ne sont jamais modifiées par une révocation
+    }
+    revocableQuestIds.add(quest.id);
     let questHadRevocation = false;
 
     for (const crit of (quest.criteria || [])) {
@@ -256,11 +315,86 @@ export function revokeActionContributions(
     }
   }
 
+  // D1 : libération des allocations provisoires liées aux contributions révoquées.
+  // Filtre explicite : seule une allocation d'une quête active/ready_to_claim peut être libérée ;
+  // celles des quêtes réclamées ou archivées sont intouchables.
+  if (revokedContributions.length > 0 && Array.isArray(storage.questAllocations)) {
+    const revokedIds = new Set(revokedContributions.map(cb => cb.id));
+    const revokedKeys = new Set(revokedContributions.map(cb => `${cb.questId}::${cb.actionId}`));
+    storage.questAllocations = storage.questAllocations.filter(alloc => {
+      if (!alloc || !revocableQuestIds.has(alloc.questId)) return true;
+      const linked =
+        (alloc.contributionId !== undefined && revokedIds.has(alloc.contributionId)) ||
+        (alloc.actionId !== undefined && revokedKeys.has(`${alloc.questId}::${alloc.actionId}`));
+      if (linked) releasedAllocations.push(alloc);
+      return !linked;
+    });
+  }
+
   return {
     updatedStorage: storage,
     revokedContributions,
-    questsReverted
+    questsReverted,
+    releasedAllocations,
+    sealedQuestIds
   };
+}
+
+// ==========================================
+// 3 ter. IDENTITÉ STABLE DES OCCURRENCES RÉCOMPENSÉES (A1, P0-02)
+// ==========================================
+
+export const habitOccurrenceKey = (habitId: string, dateKey: string) => `habit:${habitId}:${dateKey}`;
+export const taskOccurrenceKey = (taskId: string) => `task:${taskId}`;
+
+const isPositiveNativeEvent = (ev: XPEvent) =>
+  !!ev && typeof ev.value === 'number' && ev.value > 0 && ev.type !== 'quest_bonus' && ev.relatedEntityType !== 'quest';
+
+const earliest = (events: XPEvent[]): XPEvent | undefined =>
+  [...events].sort((a, b) =>
+    (a.timestamp || '').localeCompare(b.timestamp || '') || a.id.localeCompare(b.id)
+  )[0];
+
+/**
+ * Retrouve l'XPEvent qui a déjà récompensé une occurrence (le plus ancien s'il y en a plusieurs,
+ * cas des données farmées avant P0-02). Par clé d'occurrence d'abord ; pour les XPEvents antérieurs
+ * sans clé, repli sur type + entité (+ date locale du timestamp pour une habitude).
+ */
+export function findAwardedXpEvent(
+  storage: StorageVersioned,
+  occurrence: { kind: 'habit'; habitId: string; dateKey: string } | { kind: 'task'; taskId: string }
+): XPEvent | undefined {
+  const events = (storage.xpEvents || []).filter(isPositiveNativeEvent);
+  const key = occurrence.kind === 'habit'
+    ? habitOccurrenceKey(occurrence.habitId, occurrence.dateKey)
+    : taskOccurrenceKey(occurrence.taskId);
+
+  const keyed = events.filter(ev => ev.occurrenceKey === key);
+  if (keyed.length > 0) return earliest(keyed);
+
+  const legacy = events.filter(ev => {
+    if (ev.occurrenceKey) return false;
+    if (occurrence.kind === 'habit') {
+      return (ev.type === 'habit_completion' || ev.relatedEntityType === 'habit') &&
+        ev.relatedEntityType !== 'task' && ev.relatedEntityType !== 'journal' &&
+        ev.relatedEntityId === occurrence.habitId &&
+        isoToLocalDateKey(ev.timestamp) === occurrence.dateKey;
+    }
+    return ev.relatedEntityId === occurrence.taskId &&
+      (ev.type === 'task_completion' || ev.relatedEntityType === 'task' || !ev.relatedEntityType);
+  });
+  return earliest(legacy);
+}
+
+/** actionId d'une occurrence déjà enregistrée, retrouvé par les contributions qui citent son XPEvent. */
+function findActionIdForXpEvent(storage: StorageVersioned, xpEventId: string): string | undefined {
+  for (const quest of [...(storage.quests || []), ...(storage.archivedQuests || [])]) {
+    for (const crit of (quest?.criteria || [])) {
+      const cb = (crit.contributions || []).find(c => c.nativeXpEventId === xpEventId && c.actionId);
+      if (cb) return cb.actionId;
+    }
+  }
+  return undefined;
 }
 
 // ==========================================
@@ -269,35 +403,49 @@ export function revokeActionContributions(
 
 /**
  * 1. Habitude : Validation atomique
+ *
+ * A1 (P0-02) : une occurrence = une habitude x une date locale. Elle ne génère qu'un XPEvent (15 XP).
+ * Recocher la même occurrence réutilise son XPEvent et son actionId ; aucune XP n'est créditée.
+ * A1-b : la contribution est datée de la première validation (timestamp de l'XPEvent d'origine).
  */
 export function applyCompleteHabit(
   storage: StorageVersioned,
   habitId: string,
   customDate?: string
-): { updatedStorage: StorageVersioned; xpEvent: XPEvent; actionId: string } {
+): { updatedStorage: StorageVersioned; xpEvent: XPEvent; actionId: string; alreadyRewarded: boolean } {
   const habit = storage.habits.find(h => h.id === habitId);
   const nowIso = new Date().toISOString();
   const date = customDate || toLocalDateKey(new Date(nowIso));
-
-  const actionId = generateActionOccurrenceId('habit', habitId);
-
-  // Événement XP natif officiel (15 XP)
-  const xpEvent: XPEvent = {
-    id: crypto.randomUUID(),
-    type: 'habit_completion',
-    value: 15,
-    timestamp: nowIso,
-    relatedEntityId: habitId,
-    relatedEntityType: 'habit'
-  };
-  storage.xpEvents.push(xpEvent);
-
-  // Journalisation de l'habitude
   const existingLogIndex = storage.habitLogs.findIndex(l => l.habitId === habitId && l.date === date);
-  if (existingLogIndex >= 0) {
-    storage.habitLogs[existingLogIndex].completed = true;
-    storage.habitLogs[existingLogIndex].completedAt = nowIso;
-    storage.habitLogs[existingLogIndex].lastActionId = actionId;
+  const existingLog = existingLogIndex >= 0 ? storage.habitLogs[existingLogIndex] : undefined;
+
+  const awarded = findAwardedXpEvent(storage, { kind: 'habit', habitId, dateKey: date });
+  let xpEvent: XPEvent;
+  if (awarded) {
+    xpEvent = awarded; // occurrence déjà récompensée : aucun nouvel XP
+  } else {
+    xpEvent = {
+      id: crypto.randomUUID(),
+      type: 'habit_completion',
+      value: 15,
+      timestamp: nowIso,
+      relatedEntityId: habitId,
+      relatedEntityType: 'habit',
+      occurrenceKey: habitOccurrenceKey(habitId, date)
+    };
+    storage.xpEvents.push(xpEvent);
+  }
+
+  // Identité stable de l'occurrence : actionId conservé au décochage, ou retrouvé via ses contributions
+  const actionId =
+    existingLog?.lastActionId ||
+    (awarded ? findActionIdForXpEvent(storage, awarded.id) : undefined) ||
+    generateActionOccurrenceId('habit', habitId);
+
+  if (existingLog) {
+    existingLog.completed = true;
+    existingLog.completedAt = nowIso;
+    existingLog.lastActionId = actionId;
   } else {
     storage.habitLogs.push({
       id: crypto.randomUUID(),
@@ -309,27 +457,28 @@ export function applyCompleteHabit(
     });
   }
 
-  // Dispatch de la contribution
+  // Dispatch de la contribution, datée de la réalisation réelle de l'occurrence (A1-b)
   recordActionContribution(storage, {
     actionType: 'complete_habit',
     entityId: habitId,
     domain: habit?.domain,
     actionId,
     nativeXpEventId: xpEvent.id,
-    timestampUtc: nowIso
+    timestampUtc: xpEvent.timestamp || nowIso
   });
 
-  return { updatedStorage: storage, xpEvent, actionId };
+  return { updatedStorage: storage, xpEvent, actionId, alreadyRewarded: !!awarded };
 }
 
 /**
  * 1. Habitude : Dévalidation atomique (révocation sans perte d'XP)
+ * L'actionId est conservé pour qu'un recochage retrouve la même occurrence (A1).
  */
 export function applyUncompleteHabit(
   storage: StorageVersioned,
   habitId: string,
   customDate?: string
-): { updatedStorage: StorageVersioned; revokedActionId?: string } {
+): { updatedStorage: StorageVersioned; revokedActionId?: string; releasedAllocations: QuestAllocationRecord[]; sealedQuestIds: string[] } {
   const date = customDate || getTodayDate();
   const logIndex = storage.habitLogs.findIndex(l => l.habitId === habitId && l.date === date);
 
@@ -337,83 +486,104 @@ export function applyUncompleteHabit(
     const lastActionId = storage.habitLogs[logIndex].lastActionId;
     storage.habitLogs[logIndex].completed = false;
     storage.habitLogs[logIndex].completedAt = undefined;
-    storage.habitLogs[logIndex].lastActionId = undefined;
 
     if (lastActionId) {
-      revokeActionContributions(storage, lastActionId);
-      return { updatedStorage: storage, revokedActionId: lastActionId };
+      const rev = revokeActionContributions(storage, lastActionId);
+      return {
+        updatedStorage: storage,
+        revokedActionId: lastActionId,
+        releasedAllocations: rev.releasedAllocations,
+        sealedQuestIds: rev.sealedQuestIds
+      };
     }
   }
 
-  return { updatedStorage: storage };
+  return { updatedStorage: storage, releasedAllocations: [], sealedQuestIds: [] };
 }
 
 /**
  * 2. Tâche : Validation atomique
+ * A1 (P0-02) : une tâche ne rapporte ses 25 XP qu'une fois ; recocher ne crédite rien.
  */
 export function applyCompleteTask(
   storage: StorageVersioned,
   taskId: string
-): { updatedStorage: StorageVersioned; xpEvent: XPEvent; actionId: string } {
+): { updatedStorage: StorageVersioned; xpEvent: XPEvent; actionId: string; alreadyRewarded: boolean } {
   const task = storage.tasks.find(t => t.id === taskId);
   if (!task) {
     throw new Error(`TASK_NOT_FOUND: Tâche "${taskId}" introuvable`);
   }
 
   const nowIso = new Date().toISOString();
-  const actionId = generateActionOccurrenceId('task', taskId);
 
-  // Événement XP natif officiel (25 XP - Type rigoureusement task_completion)
-  const xpEvent: XPEvent = {
-    id: crypto.randomUUID(),
-    type: 'task_completion',
-    value: 25,
-    timestamp: nowIso,
-    relatedEntityId: taskId,
-    relatedEntityType: 'task'
-  };
-  storage.xpEvents.push(xpEvent);
+  const awarded = findAwardedXpEvent(storage, { kind: 'task', taskId });
+  let xpEvent: XPEvent;
+  if (awarded) {
+    xpEvent = awarded;
+  } else {
+    // Événement XP natif officiel (25 XP - Type rigoureusement task_completion)
+    xpEvent = {
+      id: crypto.randomUUID(),
+      type: 'task_completion',
+      value: 25,
+      timestamp: nowIso,
+      relatedEntityId: taskId,
+      relatedEntityType: 'task',
+      occurrenceKey: taskOccurrenceKey(taskId)
+    };
+    storage.xpEvents.push(xpEvent);
+  }
+
+  const actionId =
+    task.lastActionId ||
+    (awarded ? findActionIdForXpEvent(storage, awarded.id) : undefined) ||
+    generateActionOccurrenceId('task', taskId);
 
   task.completed = true;
   task.completedAt = nowIso;
   task.lastActionId = actionId;
 
-  // Dispatch de la contribution
+  // Dispatch de la contribution, datée de la réalisation réelle de l'occurrence (A1-b)
   recordActionContribution(storage, {
     actionType: 'complete_task',
     entityId: taskId,
     domain: task.domain,
     actionId,
     nativeXpEventId: xpEvent.id,
-    timestampUtc: nowIso
+    timestampUtc: xpEvent.timestamp || nowIso
   });
 
-  return { updatedStorage: storage, xpEvent, actionId };
+  return { updatedStorage: storage, xpEvent, actionId, alreadyRewarded: !!awarded };
 }
 
 /**
  * 2. Tâche : Dévalidation atomique (révocation sans perte d'XP)
+ * L'actionId est conservé pour qu'un recochage retrouve la même occurrence (A1).
  */
 export function applyUncompleteTask(
   storage: StorageVersioned,
   taskId: string
-): { updatedStorage: StorageVersioned; revokedActionId?: string } {
+): { updatedStorage: StorageVersioned; revokedActionId?: string; releasedAllocations: QuestAllocationRecord[]; sealedQuestIds: string[] } {
   const task = storage.tasks.find(t => t.id === taskId);
   if (!task) {
-    return { updatedStorage: storage };
+    return { updatedStorage: storage, releasedAllocations: [], sealedQuestIds: [] };
   }
 
   const lastActionId = task.lastActionId;
   task.completed = false;
   task.completedAt = undefined;
-  task.lastActionId = undefined;
 
   if (lastActionId) {
-    revokeActionContributions(storage, lastActionId);
-    return { updatedStorage: storage, revokedActionId: lastActionId };
+    const rev = revokeActionContributions(storage, lastActionId);
+    return {
+      updatedStorage: storage,
+      revokedActionId: lastActionId,
+      releasedAllocations: rev.releasedAllocations,
+      sealedQuestIds: rev.sealedQuestIds
+    };
   }
 
-  return { updatedStorage: storage };
+  return { updatedStorage: storage, releasedAllocations: [], sealedQuestIds: [] };
 }
 
 /**
