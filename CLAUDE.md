@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (317 tests au 2026-11-29 après P1-08a ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (325 tests au 2026-11-29 après P1-08b ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -51,7 +51,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Éclats d'Aura (ÉA) distincts de l'XP. Cosmétiques obtenus par quêtes et boutique, sans aucun avantage de gameplay.
 - Inventaire cosmétique séparé de `AppSettings`. Aucun achat en argent réel.
 - Registre des ÉA (P1-07) : `storage.auraLedger` (champ optionnel du stockage V3, sans changement de version). Tout mouvement d'ÉA passe par `appendAuraTransaction` (`utils/auraLedger.ts`) ; `auraShards` = somme du registre, jamais négatif, une récompense de quête créditée une fois. Données antérieures : écriture d'ouverture déterministe au chargement.
-- Boutique (A5, P1-08a) : catalogue unique `COSMETIC_CATALOG` (`config/assets.ts`, 20 objets, 5 catégories) ; prix dérivé de la rareté (30 / 80 / 180 ÉA, légendaire exclusif aux quêtes) ; ressources 3D en GLB, licences CC0 ou œuvres du projet uniquement. Achat et équipement via `utils/cosmeticShop.ts` : un achat par objet (écriture `shop:<id>`), objet équipé toujours possédé, objet retiré du catalogue toléré (visuel par défaut).
+- Boutique (A5, P1-08a) : catalogue unique `COSMETIC_CATALOG` (`config/assets.ts`, 20 objets, 5 catégories) ; prix dérivé de la rareté (30 / 80 / 180 ÉA, légendaire exclusif aux quêtes) ; rang requis à l'achat : commun E, rare C, épique B ; légendaires sur 5 paliers distincts (C, B, A, S, LEGEND ; cadre doré = LEGEND), obtenus par accomplissement uniquement. Ressources 3D en GLB (`public/assets/cosmetics/`, détail et licences dans `docs/ASSETS_CATALOG.md`) : CC0 vérifiée modèle par modèle ou œuvres du projet générées par `scripts/generate-cosmetic-models.mjs` ; modèles externes compressés meshopt, `MeshoptDecoder` obligatoire au chargement. Achat et équipement via `utils/cosmeticShop.ts` : un achat par objet (écriture `shop:<id>`), objet équipé toujours possédé, objet retiré du catalogue toléré (visuel par défaut).
 
 ### Divers
 - Aucune pénalité d'inactivité.

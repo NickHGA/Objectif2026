@@ -107,3 +107,59 @@ Pour ajouter un nouvel avatar, cadre ou son dans l'application :
    };
    ```
 3. Utiliser les fonctions d'accès sécurisées (`getAvatarPath('avatar-shadow-commander')`) dans les composants pour bénéficier du système de repli automatique.
+
+---
+
+## 7. Boutique 3D — ressources GLB (P1-08b, décision A5)
+
+Les 20 objets de `COSMETIC_CATALOG` ont un modèle GLB réel sous `public/assets/cosmetics/<catégorie>/<id>.glb`. Total : 1647 Ko, chargés à la demande ; aucun fichier ne dépasse 350 Ko.
+
+Licences (arbitrage A5 du 2026-11-29) : CC0 uniquement pour les ressources externes, vérifiée sur la page de chaque modèle le 2026-11-29 (champ « Licence » de Poly Pizza = CC0 1.0, auteur Quaternius). Cadres et auras : œuvres originales du projet, générées par script.
+
+| Objet | Rareté | Source et auteur | Licence | Poids (Ko, avant → après) | Triangles | Animation | Modification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `frame-iron-rune` | commun | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 59 (généré) | 2656 | — | — |
+| `frame-neon-cyan` | rare | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 77 (généré) | 3776 | — | — |
+| `frame-void-purple` | épique | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 71 (généré) | 3048 | Idle | — |
+| `frame-gold-legend` | légendaire | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 100 (généré) | 4612 | Idle | — |
+| `title-awakened` | commun | [Shield](https://poly.pizza/m/srN1KGAO7f) — Quaternius | CC0 1.0 | 62 → 23 | 1272 | — | — |
+| `title-gate-breaker` | rare | [Scroll](https://poly.pizza/m/MWGB9nxMIc) — Quaternius | CC0 1.0 | 53 → 20 | 956 | — | — |
+| `title-shadow-guardian` | épique | [Shield Celtic Golden](https://poly.pizza/m/neNWPt8WAx) — Quaternius | CC0 1.0 | 46 → 19 | 832 | — | — |
+| `title-aura-sovereign` | légendaire | [Crown](https://poly.pizza/m/i0PZVuVlYv) — Quaternius | CC0 1.0 | 47 → 18 | 840 | — | — |
+| `skin-awakened-adventurer` | commun | [Adventurer](https://poly.pizza/m/5EGWBMpuXq) — Quaternius | CC0 1.0 | 1899 → 293 | 10198 | Idle | 23 animations retirées, Idle conservée |
+| `skin-hooded-ranger` | rare | [Hooded Adventurer](https://poly.pizza/m/y9KWOVG21R) — Quaternius | CC0 1.0 | 1561 → 231 | 7276 | Idle | 23 animations retirées, Idle conservée |
+| `skin-fallen-king` | épique | [King](https://poly.pizza/m/I1gTjmuK2m) — Quaternius | CC0 1.0 | 1957 → 296 | 11100 | Idle | 23 animations retirées, Idle conservée |
+| `skin-shadow-assassin` | légendaire | [Ninja](https://poly.pizza/m/xGYmeDpfTu) — Quaternius | CC0 1.0 | 446 → 86 | 5964 | Idle | 13 animations retirées, Idle conservée |
+| `aura-ember` | commun | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 25 (généré) | 1064 | Idle | — |
+| `aura-arcane-frost` | rare | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 45 (généré) | 1888 | Idle | — |
+| `aura-violet-void` | épique | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 69 (généré) | 3136 | Idle | — |
+| `aura-monarch` | légendaire | Généré par `scripts/generate-cosmetic-models.mjs` | Œuvre du projet | 77 (généré) | 2436 | Idle | — |
+| `artifact-mana-vial` | commun | [Potion Bottle](https://poly.pizza/m/WJxYta4Z96) — Quaternius | CC0 1.0 | 32 → 12 | 1328 | — | Verre recoloré en bleu mana lumineux |
+| `artifact-forbidden-grimoire` | rare | [Evil Book](https://poly.pizza/m/8b1pEj17PF) — Quaternius | CC0 1.0 | 323 → 82 | 5529 | — | — |
+| `artifact-aura-crystal` | épique | [Mineral](https://poly.pizza/m/STixpWYaTd) — Quaternius | CC0 1.0 | 88 → 24 | 896 | — | — |
+| `artifact-shadow-claymore` | légendaire | [Claymore](https://poly.pizza/m/BBhN1O6TOL) — Quaternius | CC0 1.0 | 54 → 20 | 1031 | — | — |
+
+Écartés à la vérification :
+
+- « Witch » (poly.pizza/m/QBEOV9ZUT8, Quaternius) : publiée en CC-BY 3.0 sur sa page, donc refusée ; remplacée par « King » (`skin-fallen-king`).
+- « Wizard » (poly.pizza/m/tabnmuxQBl, CC0) : diorama avec socle et effet, style incohérent avec les autres skins.
+- « Ninja » (poly.pizza/m/mCNoqcqpvC, CC0) : tête seule, sans corps ; remplacé par le ninja complet (xGYmeDpfTu).
+
+### Chaîne d'optimisation (ressources externes)
+
+1. Animations : seule `Idle` est conservée pour les skins (nom simplifié en `Idle`).
+2. `gltf-transform` 4.5.1 (outil lancé hors du projet, aucune dépendance ajoutée) : `prune`, `dedup`, `weld`, `resample`, `quantize` (KHR_mesh_quantization), puis `meshopt --level medium` (EXT_meshopt_compression).
+3. Les modèles générés ne sont ni quantifiés ni compressés (25 à 100 Ko) ; ils utilisent `KHR_materials_emissive_strength`.
+
+Conséquence pour la visionneuse (P1-08c) : `GLTFLoader` doit enregistrer `MeshoptDecoder` (fourni par three, `three/examples/jsm/libs/meshopt_decoder.module.js`), sinon les 12 modèles externes ne se chargent pas. Les échelles d'origine diffèrent (claymore 6,6 unités de haut, cristal 0,6) : la visionneuse cadre chaque modèle sur sa boîte englobante.
+
+### Vérification du rendu
+
+Les 20 fichiers installés ont été rendus le 2026-11-29 avec three.js r170 (GLTFLoader + MeshoptDecoder, Edge headless, SwiftShader) : tous se chargent, s'affichent sans erreur et sont visuellement distincts. Les modèles animés ont été rendus pendant leur animation Idle.
+
+### Régénérer les cadres et auras
+
+```bash
+node scripts/generate-cosmetic-models.mjs            # écrit dans public/assets/cosmetics/
+node scripts/generate-cosmetic-models.mjs <dossier>  # sortie ailleurs (test de déterminisme)
+```
