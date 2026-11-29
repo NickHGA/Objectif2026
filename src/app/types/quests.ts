@@ -104,7 +104,10 @@ export interface UserCosmeticsInventory {
   equipped: {
     avatarFrame?: string;
     title?: string;
-    themeSkin?: string;
+    themeSkin?: string;               // Skin d'interface (P1-09), hors boutique
+    characterSkin?: string;           // P1-08 : skin de personnage
+    aura?: string;                    // P1-08 : aura
+    artifact?: string;                // P1-08 : artefact
   };
 }
 
