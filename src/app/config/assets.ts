@@ -145,6 +145,8 @@ export const AVATAR_REGISTRY: Record<string, BaseAssetMetadata> = {
 /* ==========================================================================
    CATALOGUE COSMÉTIQUE (P1-08, décision A5) — 20 objets, 5 catégories.
    Par catégorie : 1 commun, 1 rare, 1 épique (achetables) et 1 légendaire (exclusif aux quêtes).
+   Rang requis à l'achat (A5, 2026-11-29) : commun E, rare C, épique B. Légendaires : un palier de rang
+   distinct par catégorie (artefact C, aura B, skin A, titre S, cadre LEGEND), obtenus par accomplissement.
    fallbackPath = rendu 2D de secours (classes Tailwind) si le modèle 3D ne peut pas être affiché.
    Les ids des trois cadres antérieurs à P1-08 sont conservés.
    ========================================================================== */
@@ -181,7 +183,7 @@ export const FRAME_REGISTRY: Record<string, CosmeticItemMetadata> = {
     file: 'frame-void-purple.glb',
     fallbackPath: 'border-2 border-[#A855F7] shadow-[0_0_14px_rgba(168,85,247,0.4)]',
     rarity: 'epic',
-    unlockedAtRank: 'A',
+    unlockedAtRank: 'B',
     description: "Énergie du néant encerclant l'avatar.",
     source: GENERATED,
   }),
@@ -233,7 +235,7 @@ export const TITLE_REGISTRY: Record<string, CosmeticItemMetadata> = {
     file: 'title-shadow-guardian.glb',
     fallbackPath: 'text-[#A855F7]',
     rarity: 'epic',
-    unlockedAtRank: 'A',
+    unlockedAtRank: 'B',
     description: 'Écu celtique doré des protecteurs du domaine des ombres.',
     source: quaternius('neNWPt8WAx'),
   }),
@@ -277,17 +279,17 @@ export const SKIN_REGISTRY: Record<string, CosmeticItemMetadata> = {
     description: 'Cape et capuche des éclaireuses de donjon.',
     source: quaternius('y9KWOVG21R'),
   }),
-  'skin-rune-witch': cosmetic({
-    id: 'skin-rune-witch',
-    name: 'Sorcière des Runes',
+  'skin-fallen-king': cosmetic({
+    id: 'skin-fallen-king',
+    name: 'Roi Déchu',
     category: 'skins',
     slot: 'characterSkin',
-    file: 'skin-rune-witch.glb',
+    file: 'skin-fallen-king.glb',
     fallbackPath: 'ring-2 ring-[#A855F7]',
     rarity: 'epic',
-    unlockedAtRank: 'A',
-    description: 'Arcaniste au chapeau pointu, maîtresse des runes anciennes.',
-    source: quaternius('QBEOV9ZUT8'),
+    unlockedAtRank: 'B',
+    description: "Souverain d'un royaume tombé, couronne et cape encore portées.",
+    source: quaternius('I1gTjmuK2m'),
   }),
   'skin-shadow-assassin': cosmetic({
     id: 'skin-shadow-assassin',
@@ -298,8 +300,8 @@ export const SKIN_REGISTRY: Record<string, CosmeticItemMetadata> = {
     fallbackPath: 'ring-2 ring-[#F5C451]',
     rarity: 'legendary',
     unlockedAtRank: 'A',
-    description: 'Silhouette furtive née des ombres du Monarque.',
-    source: quaternius('mCNoqcqpvC'),
+    description: 'Ninja au katana, silhouette furtive née des ombres du Monarque.',
+    source: quaternius('xGYmeDpfTu'),
   }),
 };
 
@@ -337,7 +339,7 @@ export const AURA_REGISTRY: Record<string, CosmeticItemMetadata> = {
     file: 'aura-violet-void.glb',
     fallbackPath: 'shadow-[0_0_20px_rgba(168,85,247,0.55)]',
     rarity: 'epic',
-    unlockedAtRank: 'A',
+    unlockedAtRank: 'B',
     description: "Anneaux d'énergie abyssale qui pulsent au rythme du cœur.",
     source: GENERATED,
   }),
@@ -389,7 +391,7 @@ export const ARTIFACT_REGISTRY: Record<string, CosmeticItemMetadata> = {
     file: 'artifact-aura-crystal.glb',
     fallbackPath: 'ring-2 ring-[#A855F7]',
     rarity: 'epic',
-    unlockedAtRank: 'A',
+    unlockedAtRank: 'B',
     description: "Minerai brut chargé de l'énergie des portails.",
     source: quaternius('STixpWYaTd'),
   }),

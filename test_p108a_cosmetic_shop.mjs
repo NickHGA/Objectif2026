@@ -122,6 +122,17 @@ test('P1-08a #2 Prix : 30 / 80 / 180 ÉA, légendaires non achetables', () => {
   }
 });
 
+test('P1-08a #2b Rangs (A5 du 2026-11-29) : commun E, rare C, épique B ; légendaires sur 5 paliers distincts, cadre doré = LEGEND', () => {
+  const items = Object.values(COSMETIC_CATALOG);
+  const expected = { common: 'E', rare: 'C', epic: 'B' };
+  for (const item of items.filter(i => i.rarity !== 'legendary')) {
+    assert.equal(item.unlockedAtRank, expected[item.rarity], `${item.id}`);
+  }
+  const legendaries = items.filter(i => i.rarity === 'legendary');
+  assert.deepEqual(legendaries.map(i => i.unlockedAtRank).sort(), ['A', 'B', 'C', 'LEGEND', 'S']);
+  assert.equal(COSMETIC_CATALOG['frame-gold-legend'].unlockedAtRank, 'LEGEND');
+});
+
 // ------------------------------------------------------------------
 // 2. Achat
 // ------------------------------------------------------------------
