@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { Shield, Sparkles, Award, Flame, CheckCircle2, Zap } from 'lucide-react';
+import { Shield, Sparkles, Award, Flame, CheckCircle2, Zap, ShoppingBag } from 'lucide-react';
 import { LevelInfo } from '../../utils/auraUtils';
 import { HunterRank, SystemBadge } from '../system/SystemBadge';
 import { SystemProgress } from '../system/SystemProgress';
 import { SystemDivider } from '../system/SystemDivider';
 import { getAvatarFallback } from '../../config/assets';
+import type { EquippedProfileView } from '../../utils/shopModel';
+import { CosmeticThumbnail } from '../cosmetics3d/CosmeticFallback';
 import { cn } from '../ui/utils';
 
 export interface HunterProfilePanelProps {
@@ -19,6 +21,10 @@ export interface HunterProfilePanelProps {
   auraShards?: number;
   /** Dernières écritures du registre ÉA, la plus récente d'abord. */
   auraHistory?: { id: string; label: string; amount: number; atUtc: string }[];
+  /** Objets équipés (P1-08e) : cadre, aura et titre appliqués à l'avatar, liste des 5 emplacements. */
+  equipped?: EquippedProfileView;
+  /** Ouvre la Boutique et Inventaire. */
+  onOpenShop?: () => void;
   className?: string;
 }
 
@@ -64,11 +70,17 @@ export function HunterProfilePanel({
   playerName = 'Chasseur',
   auraShards = 0,
   auraHistory = [],
+  equipped,
+  onOpenShop,
   className,
 }: HunterProfilePanelProps) {
   const avatarId = getRankAvatarId(hunterRank);
   const avatarFallbackSrc = getAvatarFallback(avatarId);
   const ringStyle = rankRingStyles[hunterRank] || rankRingStyles.E;
+  // P1-08e : un cadre équipé remplace l'anneau de rang ; une aura entoure l'avatar ; un titre remplace le titre de niveau.
+  const frame = equipped?.bySlot.avatarFrame;
+  const aura = equipped?.bySlot.aura;
+  const title = equipped?.bySlot.title;
 
   // Calcul du taux de complétion des habitudes du jour
   const habitRate = totalHabitsToday > 0 ? Math.round((completedHabitsToday / totalHabitsToday) * 100) : 0;
@@ -98,13 +110,14 @@ export function HunterProfilePanel({
 
       {/* ── 2 & 3. AVATAR CENTRAL & CADRE LUMINEUX ── */}
       <div className="flex flex-col items-center text-center pt-1">
-        <div className="relative group">
-          {/* Anneau lumineux autour de l'avatar */}
+        <div className={cn('relative group rounded-full', aura?.fallbackPath)} data-aura={aura?.id}>
+          {/* Anneau lumineux autour de l'avatar (cadre équipé, sinon couleur du rang) */}
           <div
+            data-frame={frame?.id}
             className={cn(
-              'w-24 h-24 rounded-full p-1 ring-2 transition-all duration-300',
+              'w-24 h-24 rounded-full p-1 transition-all duration-300',
               'bg-gradient-to-b from-[#121629] to-[#070912]',
-              ringStyle
+              frame ? frame.fallbackPath : ['ring-2', ringStyle]
             )}
           >
             <div className="w-full h-full rounded-full overflow-hidden bg-[#0D1020] flex items-center justify-center relative">
@@ -118,7 +131,7 @@ export function HunterProfilePanel({
           </div>
 
           {/* Badge de niveau flottant sur l'avatar */}
-          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#070912] border border-border shadow-md">
+          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-[#070912] border border-border shadow-md">
             <span className="text-[10px] font-black font-orbitron text-primary tracking-wider">
               NIV. {levelInfo.level}
             </span>
@@ -138,8 +151,11 @@ export function HunterProfilePanel({
         </div>
 
         {/* ── 8. TITRE HONORIFIQUE ── */}
-        <p className="mt-1 text-xs font-semibold text-muted-foreground font-cinzel italic tracking-wide">
-          {levelInfo.rankTitle}
+        <p
+          data-title={title?.id}
+          className={cn('mt-1 text-xs font-semibold font-cinzel italic tracking-wide', title ? title.fallbackPath : 'text-muted-foreground')}
+        >
+          {title ? title.name : levelInfo.rankTitle}
         </p>
       </div>
 
@@ -249,6 +265,43 @@ export function HunterProfilePanel({
           )}
         </div>
       </div>
+
+      {/* ── 10. ÉQUIPEMENT (P1-08e) : miniatures 2D uniquement, aucun WebGL sur le tableau de bord ── */}
+      {equipped && (
+        <div className="space-y-2" data-testid="profile-equipment">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] font-black font-orbitron uppercase tracking-wider text-muted-foreground">
+              Équipement ({equipped.equippedCount}/{equipped.slots.length})
+            </span>
+            {onOpenShop && (
+              <button
+                type="button"
+                onClick={onOpenShop}
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ShoppingBag className="w-3 h-3" aria-hidden="true" /> Boutique
+              </button>
+            )}
+          </div>
+          <ul className="space-y-1.5">
+            {equipped.slots.map(s => (
+              <li key={s.slot} data-slot={s.slot} className="flex items-center gap-2.5 rounded-lg border border-border/50 bg-card/60 px-2 py-1.5">
+                {s.item ? (
+                  <CosmeticThumbnail item={s.item} className="h-8 w-8 [&>svg]:h-4 [&>svg]:w-4" />
+                ) : (
+                  <div aria-hidden="true" className="h-8 w-8 shrink-0 rounded-full border border-dashed border-border/70" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{s.slotLabel}</p>
+                  <p className={cn('truncate text-[11px] font-semibold', s.item ? 'text-foreground' : 'text-muted-foreground italic')}>
+                    {s.item ? s.item.name : 'Par défaut'}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

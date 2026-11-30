@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (344 tests au 2026-11-30 après P1-08d ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (352 tests au 2026-12-01 après P1-08e ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -54,6 +54,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Boutique (A5, P1-08a) : catalogue unique `COSMETIC_CATALOG` (`config/assets.ts`, 20 objets, 5 catégories) ; prix dérivé de la rareté (30 / 80 / 180 ÉA, légendaire exclusif aux quêtes) ; rang requis à l'achat : commun E, rare C, épique B ; légendaires sur 5 paliers distincts (C, B, A, S, LEGEND ; cadre doré = LEGEND), obtenus par accomplissement uniquement. Ressources 3D en GLB (`public/assets/cosmetics/`, détail et licences dans `docs/ASSETS_CATALOG.md`) : CC0 vérifiée modèle par modèle ou œuvres du projet générées par `scripts/generate-cosmetic-models.mjs` ; modèles externes compressés meshopt, `MeshoptDecoder` obligatoire au chargement.
 - Aperçu 3D (P1-08c) : toujours via `components/cosmetics3d/CosmeticPreview` (three chargé à la demande dans le chunk `CosmeticViewer`, jamais importé statiquement ailleurs) ; secours 2D pendant le chargement, sans WebGL ou en cas d'échec ; modèles mis en cache avec compteur de références et libérés 30 s après la dernière vue. Un seul aperçu 3D à la fois par écran (les navigateurs limitent les contextes WebGL, environ 16) : les grilles d'objets restent en 2D. Achat et équipement via `utils/cosmeticShop.ts` : un achat par objet (écriture `shop:<id>`), objet équipé toujours possédé, objet retiré du catalogue toléré (visuel par défaut).
 - Écran Boutique et Inventaire (P1-08d) : vue `shop` (`components/CosmeticShop.tsx`), données calculées par `utils/shopModel.ts` (testé), grille 2D (`CosmeticThumbnail`) et un seul aperçu 3D (objet sélectionné) ; achat confirmé par SystemModal (prix, solde avant et après) ; équiper et retirer depuis le détail. Les transactions écrivent sur disque, App ne passe que `setStorageState`. Refus SHOP_* / EQUIP_* traduits dans `utils/storageErrors.ts`. Barre mobile : 9 boutons, défilement horizontal sans élargir la page (refonte en P2-05).
+- Profil et équipement (P1-08e) : `HunterProfilePanel` reçoit `buildEquippedProfileView` (`utils/shopModel.ts`) ; cadre équipé à la place de l'anneau de rang, aura autour de l'avatar, titre équipé à la place du titre de niveau, liste des 5 emplacements (« Par défaut » si vide ou objet retiré) et bouton vers la Boutique. Miniatures 2D uniquement : aucun WebGL sur le tableau de bord. Le profil n'est visible qu'à partir de 1280 px (accès depuis toutes les vues : P1-09).
 
 ### Divers
 - Aucune pénalité d'inactivité.

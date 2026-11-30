@@ -175,6 +175,29 @@ export function buildShopModel(storage: StorageVersioned, nowUtc: string = new D
   };
 }
 
+/**
+ * Équipement affiché sur le profil du chasseur (P1-08e) : un emplacement par slot, dans l'ordre
+ * de COSMETIC_SLOTS ; un objet absent ou retiré du catalogue laisse l'emplacement au visuel par défaut.
+ */
+export interface EquippedProfileSlot {
+  slot: CosmeticSlot;
+  slotLabel: string;
+  item?: CosmeticItemMetadata;
+}
+
+export interface EquippedProfileView {
+  slots: EquippedProfileSlot[];
+  bySlot: Partial<Record<CosmeticSlot, CosmeticItemMetadata>>;
+  equippedCount: number;
+}
+
+export function buildEquippedProfileView(storage: StorageVersioned): EquippedProfileView {
+  const slots = COSMETIC_SLOTS.map(slot => ({ slot, slotLabel: SLOT_LABEL[slot], item: getEquippedCosmetic(storage, slot) }));
+  const bySlot: Partial<Record<CosmeticSlot, CosmeticItemMetadata>> = {};
+  for (const s of slots) if (s.item) bySlot[s.slot] = s.item;
+  return { slots, bySlot, equippedCount: Object.keys(bySlot).length };
+}
+
 export function filterShopCards(cards: ShopCardView[], filter: ShopFilter): ShopCardView[] {
   return filter === 'all' ? cards : cards.filter(c => c.item.category === filter);
 }
