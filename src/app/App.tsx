@@ -44,6 +44,7 @@ import { findQuestsTargetingEntity, acceptQuestTransaction, declineQuestTransact
 import { QuestBoard } from './components/QuestBoard';
 import { FocusSessionPanel } from './components/FocusSessionPanel';
 import { CosmeticShop } from './components/CosmeticShop';
+import { buildEquippedProfileView } from './utils/shopModel';
 import { purchaseCosmeticTransaction, equipCosmeticTransaction, unequipCosmeticTransaction } from './utils/cosmeticShop';
 import type { Session } from './types/sessions';
 import { useQuestCalendar } from './hooks/useQuestCalendar';
@@ -512,6 +513,8 @@ export default function App() {
               playerName="Chasseur"
               auraShards={auraShards}
               auraHistory={auraHistory}
+              equipped={buildEquippedProfileView(storage)}
+              onOpenShop={() => setCurrentView('shop')}
             />
           ) : undefined
         }
