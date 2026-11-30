@@ -10,7 +10,7 @@ import { cn } from '../ui/utils';
 
 export type FallbackReason = 'loading' | 'no-webgl' | 'error';
 
-const CATEGORY_ICON: Record<CosmeticCategory, React.ComponentType<{ className?: string }>> = {
+export const CATEGORY_ICON: Record<CosmeticCategory, React.ComponentType<{ className?: string }>> = {
   frames: Circle,
   titles: Crown,
   skins: User,
@@ -56,6 +56,23 @@ export function CosmeticFallback({ item, reason, className }: CosmeticFallbackPr
           : <Icon className="h-10 w-10" aria-hidden="true" />}
       </div>
       <p className="px-4 text-center text-xs text-slate-400">{REASON_LABEL[reason]}</p>
+    </div>
+  );
+}
+
+/**
+ * Miniature 2D d'un cosmétique pour les grilles (P1-08d) : jamais de WebGL, un seul aperçu 3D
+ * par écran (CosmeticPreview, panneau de détail).
+ */
+export function CosmeticThumbnail({ item, className }: { item: CosmeticItemMetadata; className?: string }) {
+  const Icon = CATEGORY_ICON[item.category];
+  return (
+    <div
+      aria-hidden="true"
+      className={cn('flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#121629]', item.fallbackPath, className)}
+      style={{ color: RARITY_COLOR[item.rarity] }}
+    >
+      <Icon className="h-6 w-6" />
     </div>
   );
 }

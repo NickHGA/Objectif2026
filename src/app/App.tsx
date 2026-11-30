@@ -43,6 +43,8 @@ import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/st
 import { findQuestsTargetingEntity, acceptQuestTransaction, declineQuestTransaction } from './utils/questLifecycle';
 import { QuestBoard } from './components/QuestBoard';
 import { FocusSessionPanel } from './components/FocusSessionPanel';
+import { CosmeticShop } from './components/CosmeticShop';
+import { purchaseCosmeticTransaction, equipCosmeticTransaction, unequipCosmeticTransaction } from './utils/cosmeticShop';
 import type { Session } from './types/sessions';
 import { useQuestCalendar } from './hooks/useQuestCalendar';
 import {
@@ -411,6 +413,13 @@ export default function App() {
   const handleAcceptQuest = (questId: string) => acceptQuestTransaction(questId, setStorageState);
   const handleDeclineQuest = (questId: string) => declineQuestTransaction(questId, setStorageState);
 
+  // P1-08d : achat, équipement et retrait. Les transactions écrivent sur disque ; le rappel ne fait
+  // que mettre à jour l'état React (même schéma que l'acceptation et la réclamation).
+  const handlePurchaseCosmetic = (itemId: string) => purchaseCosmeticTransaction(itemId, setStorageState);
+  const handleEquipCosmetic = (itemId: string) => equipCosmeticTransaction(itemId, setStorageState);
+  const handleUnequipCosmetic = (slot: Parameters<typeof unequipCosmeticTransaction>[0]) =>
+    unequipCosmeticTransaction(slot, setStorageState);
+
   const handleClaimQuest = async (questId: string) => {
     return await claimQuestTransaction(questId, setStorageState);
   };
@@ -538,6 +547,15 @@ export default function App() {
             onAccept={handleAcceptQuest}
             onDecline={handleDeclineQuest}
             onClaim={handleClaimQuest}
+          />
+        )}
+
+        {currentView === 'shop' && (
+          <CosmeticShop
+            storage={storage}
+            onPurchase={handlePurchaseCosmetic}
+            onEquip={handleEquipCosmetic}
+            onUnequip={handleUnequipCosmetic}
           />
         )}
 

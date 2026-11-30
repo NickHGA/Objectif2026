@@ -8,9 +8,10 @@ import {
   Calendar,
   Settings,
   ScrollText,
+  Store,
 } from 'lucide-react';
 
-export type AppView = 'dashboard' | 'quests' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar';
+export type AppView = 'dashboard' | 'quests' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar' | 'shop';
 
 interface AppNavigationProps {
   currentView: AppView;
@@ -27,6 +28,7 @@ export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNa
     { id: 'projects', label: 'Projets', icon: FolderGit2 },
     { id: 'stats', label: 'Stats & XP', icon: TrendingUp },
     { id: 'calendar', label: 'Calendrier', icon: Calendar },
+    { id: 'shop', label: 'Boutique', icon: Store },
   ];
 
   return (
@@ -34,7 +36,9 @@ export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNa
       {/* Desktop Sub-navigation Header (désactivé au profit de DashboardSidebar) */}
       {/* Mobile Bottom Navigation Bar (< 768px) */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-xl border-t border-border/60 px-1 py-1.5">
-        <div className="flex items-center justify-around">
+        {/* P1-08d : 9 boutons ne tiennent pas sur 360 px ; la barre défile sans élargir la page (refonte prévue en P2-05) */}
+        <div className="overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
+        <div className="flex w-max min-w-full items-center justify-around gap-1">
           {navItems.map(item => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
@@ -42,7 +46,7 @@ export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNa
               <button
                 key={item.id}
                 onClick={() => onNavigate(item.id)}
-                className={`flex flex-col items-center justify-center p-1 rounded-xl transition-all relative ${
+                className={`flex shrink-0 flex-col items-center justify-center p-1 rounded-xl transition-all relative ${
                   isActive ? 'text-primary font-bold' : 'text-muted-foreground'
                 }`}
               >
@@ -62,13 +66,14 @@ export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNa
           <button
             type="button"
             onClick={onOpenSettings}
-            className="flex flex-col items-center justify-center p-1 rounded-xl transition-all text-muted-foreground hover:text-foreground active:scale-95"
+            className="flex shrink-0 flex-col items-center justify-center p-1 rounded-xl transition-all text-muted-foreground hover:text-foreground active:scale-95"
             title="Paramètres"
             aria-label="Ouvrir les paramètres"
           >
             <Settings className="w-4 h-4 sm:w-5 sm:h-5 transition-transform" />
             <span className="text-[9px] sm:text-[10px] mt-0.5 leading-none">Réglages</span>
           </button>
+        </div>
         </div>
       </div>
     </>

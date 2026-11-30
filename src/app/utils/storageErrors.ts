@@ -57,6 +57,35 @@ const RULES: StorageErrorRule[] = [
     description: { title: 'Import annulé', message: "Tes données actuelles n'ont pas pu être mises à l'abri avant l'import. Rien n'a été modifié.", severity: 'error' },
   },
   // Cycle de vie des quêtes (P1-01)
+  // Boutique et équipement (P1-08a, messages P1-08d) : rien n'est écrit en cas de refus.
+  {
+    matches: hasCode('SHOP_INSUFFICIENT_FUNDS'),
+    description: { title: 'Éclats insuffisants', message: "Ton solde d'Éclats d'Aura ne suffit pas pour cet objet. Rien n'a été débité.", severity: 'warning' },
+  },
+  {
+    matches: hasCode('SHOP_RANK_REQUIRED'),
+    description: { title: 'Rang insuffisant', message: "Cet objet demande un rang plus élevé. Rien n'a été débité.", severity: 'warning' },
+  },
+  {
+    matches: hasCode('SHOP_ALREADY_OWNED'),
+    description: { title: 'Déjà possédé', message: "Cet objet est déjà dans ton inventaire. Rien n'a été débité.", severity: 'warning' },
+  },
+  {
+    matches: hasCode('SHOP_QUEST_EXCLUSIVE'),
+    description: { title: 'Exclusif aux quêtes', message: "Cet objet s'obtient uniquement par une quête.", severity: 'warning' },
+  },
+  {
+    matches: hasCode('SHOP_UNKNOWN_ITEM'),
+    description: { title: 'Objet introuvable', message: "Cet objet n'est plus au catalogue. Rien n'a été débité.", severity: 'error' },
+  },
+  {
+    matches: hasCode('EQUIP_NOT_OWNED'),
+    description: { title: 'Objet non possédé', message: "Achète cet objet avant de l'équiper.", severity: 'warning' },
+  },
+  {
+    matches: hasCode('EQUIP_UNKNOWN'),
+    description: { title: 'Équipement impossible', message: "Cet objet ou cet emplacement n'existe pas. Rien n'a changé.", severity: 'error' },
+  },
   {
     matches: hasCode('QUEST_MAIN_LIMIT_REACHED'),
     description: { title: 'Trop de quêtes principales', message: 'Tu as déjà 2 quêtes principales en cours. Termine-en une avant d\'en accepter une nouvelle.', severity: 'warning' },

@@ -10,6 +10,7 @@ import {
   Settings,
   Sparkles,
   ScrollText,
+  Store,
 } from 'lucide-react';
 import { AppView } from '../AppNavigation';
 import { cn } from '../ui/utils';
@@ -70,6 +71,12 @@ const NAV_ITEMS: NavItemConfig[] = [
     label: 'Chroniques',
     sublabel: 'Journal & Historique',
     icon: Calendar,
+  },
+  {
+    id: 'shop',
+    label: "Boutique d'Aura",
+    sublabel: 'Cosmétiques & Inventaire',
+    icon: Store,
   },
 ];
 
