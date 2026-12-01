@@ -1,23 +1,40 @@
-import { useState } from 'react';
-import { Activity, DailyLog, DailyNote, Penalty } from '../types';
-import { X, CheckCircle2, Circle, MessageSquare, Clock, Hash, Calendar } from 'lucide-react';
-import { getCategoryLabel } from '../utils/statsUtils';
-import { formatDate } from '../utils/dateUtils';
-import { getActivePenalties } from '../utils/penaltyUtils';
+import { useMemo, useState, type ReactNode } from 'react';
+import { DailyNote } from '../types';
+import { X, CheckCircle2, Circle, Clock, Swords } from 'lucide-react';
+import { formatDate, getTodayDate } from '../utils/dateUtils';
+import { buildCalendarDay, type CalendarInput } from '../utils/calendarModel';
+
+/** Libellés français des humeurs (mêmes termes que DailyNoteModal). */
+const MOOD_LABELS: Record<string, string> = { great: 'Excellent', good: 'Bien', okay: 'Correct', bad: 'Difficile' };
 
 interface DayDetailModalProps {
     date: string;
-    activities: Activity[];
-    logs: DailyLog[];
-    notes: DailyNote[];
+    /** Collections V3 (P2-03), mêmes données que la vue Calendrier. */
+    data: CalendarInput;
     onClose: () => void;
     onSaveNote: (date: string, mood: DailyNote['mood'], note: string) => void;
+    /** Jour local courant (tests) ; par défaut, celui du navigateur. */
+    today?: string;
 }
 
-export function DayDetailModal({ date, activities, logs, notes, onClose, onSaveNote }: DayDetailModalProps) {
+function DaySection({ title, empty, items }: { title: string; empty: string; items: ReactNode[] }) {
+    return (
+        <section>
+            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">{title}</h3>
+            {items.length > 0
+                ? <ul className="space-y-2 text-sm">{items}</ul>
+                : <p className="text-sm text-gray-500 italic">{empty}</p>}
+        </section>
+    );
+}
+
+export function DayDetailModal({ date, data, onClose, onSaveNote, today }: DayDetailModalProps) {
+    const day = useMemo(() => buildCalendarDay(data, date, today ?? getTodayDate()), [data, date, today]);
+    const journal = day.journal[0];
+    const dayNote: DailyNote | undefined = journal
+        ? { id: journal.entryId, date, mood: journal.mood || 'good', note: journal.reflection, createdAt: '' }
+        : undefined;
     const [isEditingNote, setIsEditingNote] = useState(false);
-    const dayLogs = logs.filter(l => l.date === date);
-    const dayNote = notes.find(n => n.date === date);
     const [noteText, setNoteText] = useState(dayNote?.note || '');
     const [mood, setMood] = useState<DailyNote['mood']>(dayNote?.mood || 'good');
 
@@ -49,7 +66,7 @@ export function DayDetailModal({ date, activities, logs, notes, onClose, onSaveN
                     {/* Note Section */}
                     <section>
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Note du jour</h3>
+                            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Journal</h3>
                             {!isEditingNote && (
                                 <button
                                     onClick={() => setIsEditingNote(true)}
@@ -88,7 +105,7 @@ export function DayDetailModal({ date, activities, logs, notes, onClose, onSaveN
                             <div className="p-4 rounded-xl bg-white/5 border border-white/10">
                                 <div className="flex items-center gap-3 mb-2">
                                     <span className="text-2xl">{dayNote.mood === 'great' ? '🤩' : dayNote.mood === 'good' ? '😊' : dayNote.mood === 'okay' ? '😐' : '😔'}</span>
-                                    <span className="font-semibold text-white capitalize">{dayNote.mood}</span>
+                                    <span className="font-semibold text-white">{MOOD_LABELS[dayNote.mood as string] ?? dayNote.mood}</span>
                                 </div>
                                 <p className="text-sm text-gray-300 italic">"{dayNote.note}"</p>
                             </div>
@@ -97,39 +114,43 @@ export function DayDetailModal({ date, activities, logs, notes, onClose, onSaveN
                         )}
                     </section>
 
-                    {/* Activities Section */}
-                    <section>
-                        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Activités complétées</h3>
-                        <div className="space-y-3">
-                            {dayLogs.length > 0 ? (
-                                dayLogs.map(log => {
-                                    const activity = activities.find(a => a.id === log.activityId);
-                                    if (!activity) return null;
-                                    return (
-                                        <div key={log.id} className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                                            <div className="flex items-center gap-3">
-                                                <CheckCircle2 className="w-5 h-5 text-green-500" />
-                                                <div>
-                                                    <h4 className="font-medium text-white">{activity.name}</h4>
-                                                    <p className="text-xs text-gray-400">
-                                                        {log.actualValue || activity.value} {activity.unit} • {getCategoryLabel(activity.category)}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            {log.comment && (
-                                                <div className="flex items-center gap-1 text-primary">
-                                                    <MessageSquare className="w-4 h-4" />
-                                                    <span className="text-xs italic">Note</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })
-                            ) : (
-                                <p className="text-sm text-gray-500 italic">Aucune activité n'a été marquée ce jour-là.</p>
-                            )}
-                        </div>
-                    </section>
+                    {/* Éléments du jour (P2-03, données V3) */}
+                    <DaySection title="Habitudes faites" empty="Aucune habitude validée ce jour-là." items={day.habits.map(h => (
+                        <li key={h.habitId} className="flex items-center gap-3">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <span className="text-white">{h.name}</span>
+                        </li>
+                    ))} />
+
+                    <DaySection title="Tâches" empty="Aucune échéance ni tâche terminée ce jour-là." items={day.tasks.map(t => (
+                        <li key={`${t.taskId}-${t.kind}`} className="flex items-center gap-3">
+                            {t.completed
+                                ? <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
+                                : <Circle className={`w-4 h-4 shrink-0 ${t.overdue ? 'text-red-400' : 'text-amber-400'}`} />}
+                            <span className="text-white flex-1 min-w-0 break-words">{t.name}</span>
+                            <span className={`text-xs shrink-0 ${t.overdue ? 'text-red-400' : 'text-gray-400'}`}>
+                                {t.kind === 'completed' ? `Terminée (échéance ${t.deadline})` : t.completed ? 'Échéance · terminée' : t.overdue ? 'Échéance dépassée' : 'Échéance'}
+                            </span>
+                        </li>
+                    ))} />
+
+                    <DaySection title="Quêtes quotidiennes" empty="Aucune quête quotidienne acceptée ou reportée ce jour-là." items={day.quests.map(q => (
+                        <li key={`${q.questId}-${q.rolloverIndex}`} className="flex items-center gap-3">
+                            <Swords className="w-4 h-4 text-cyan-400 shrink-0" />
+                            <span className="text-white flex-1 min-w-0 break-words">{q.title} <span className="text-xs text-gray-400">· rang {q.rank}</span></span>
+                            <span className="text-xs text-gray-400 shrink-0">
+                                {q.kind === 'accepted' ? 'Acceptée' : `Reportée (${q.rolloverIndex}/${q.rolloverCount})`}
+                            </span>
+                        </li>
+                    ))} />
+
+                    <DaySection title="Sessions" empty="Aucune session ce jour-là." items={day.sessions.map(s => (
+                        <li key={s.sessionId} className="flex items-center gap-3">
+                            <Clock className="w-4 h-4 text-sky-400 shrink-0" />
+                            <span className="text-white flex-1 min-w-0 break-words">{s.title}</span>
+                            {s.durationMinutes !== null && <span className="text-xs text-gray-400 shrink-0">{s.durationMinutes} min</span>}
+                        </li>
+                    ))} />
                 </div>
 
                 {/* Footer */}

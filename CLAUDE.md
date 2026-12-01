@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (390 tests au 2026-12-01 après P2-01 et P1-08f ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (398 tests au 2026-12-01 après P2-03 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -62,6 +62,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 ### Statistiques, navigation, chargement (P2-02, P2-05, P3-01)
 - Statistiques (P2-02) : calculées par `utils/statisticsModel.ts` (fonction pure, testée) depuis les données V3 uniquement (habitudes, tâches, XPEvents, quêtes réclamées). A6 : aucune pénalité affichée ; le badge `chasseur_penalites` n'est plus proposé comme défi mais reste affiché s'il est obtenu. Série = jours locaux consécutifs avec au moins une action validée ; le jour courant encore vide ne l'interrompt pas.
 - Barre mobile (P2-05) : 6 boutons sans défilement (Accueil, Quêtes, Habitudes, Tâches, Profil, Plus) ; le panneau « Plus » regroupe Projets, Stats, Calendrier, Boutique, Réglages. Cibles tactiles ≥ 44 px, `aria-current` sur la vue active, Échap ferme le panneau.
+- Calendrier (P2-03) : `utils/calendarModel.ts` (fonction pure, testée) lit les collections V3 et range chaque élément sur son jour local : habitudes faites (`HabitLog.date`, décochées ignorées), tâches avec échéance seulement (jour de l'échéance, plus jour local de `completedAt` s'il diffère), journal, quêtes quotidiennes (jour local de `acceptedAtUtc` puis un jour par report `rolloverCount`), sessions (jour local de `startTime`). Grille du lundi, arithmétique en jours calendaires. `CalendarView` et `DayDetailModal` reçoivent `data: CalendarInput`.
 - Chargement (P3-01) : vues secondaires (Boutique, Statistiques, Calendrier) et modales chargées par `React.lazy` dans `App.tsx` ; React, Framer Motion et Radix en chunks séparés (`vite.config.ts`).
 
 ### Divers

@@ -12,9 +12,6 @@ import {
   JournalEntry,
   XPEvent,
   AppSettings,
-  Activity,
-  DailyLog,
-  DailyNote,
 } from './types';
 import { useLocalStorage } from './storage/useLocalStorage';
 import { AppNavigation, AppView } from './components/AppNavigation';
@@ -26,6 +23,7 @@ import { ProjectManager } from './components/ProjectManager';
 import { BadgeNotification } from './components/BadgeNotification';
 import { getTodayDate, addDaysToDateKey, isoToLocalDateKey } from './utils/dateUtils';
 import { checkNewBadges } from './utils/badgeUtils';
+import type { CalendarInput } from './utils/calendarModel';
 import { applyTheme } from './utils/themeUtils';
 import { calculateLevelInfo, calculateHunterRank } from './utils/auraUtils';
 import { HunterProfilePanel } from './components/dashboard/HunterProfilePanel';
@@ -439,35 +437,16 @@ export default function App() {
     setShowDayDetailModal(true);
   };
 
-  // Mappings de compatibilité pour les vues CalendarView et Statistics
-  const mappedActivities: Activity[] = habits.map(h => ({
-    id: h.id,
-    name: h.name,
-    type: 'time',
-    value: h.objective,
-    unit: h.unit,
-    category: (h.domain === 'sport' ? 'sport' : h.domain === 'university' ? 'etudes' : h.domain === 'tech' ? 'projet' : 'autre') as any,
-    color: h.color,
-    createdAt: '2026-01-01',
-  }));
-
-  const mappedLogs: DailyLog[] = habitLogs.map(l => ({
-    id: l.id,
-    activityId: l.habitId,
-    date: l.date,
-    completed: l.completed,
-    actualValue: l.actualValue,
-    comment: l.comment,
-    completedAt: l.completedAt,
-  }));
-
-  const mappedNotes: DailyNote[] = journalEntries.map(j => ({
-    id: j.id,
-    date: j.date,
-    mood: (j.mood as any) || 'good',
-    note: j.reflection || '',
-    createdAt: j.createdAt,
-  }));
+  // P2-03 : calendrier et détail du jour lisent directement les collections V3.
+  const calendarData: CalendarInput = {
+    habits,
+    habitLogs,
+    tasks,
+    journalEntries,
+    sessions: storage.sessions || [],
+    quests: storage.quests || [],
+    archivedQuests: storage.archivedQuests || [],
+  };
 
   // P1-07 : solde et dernières écritures du registre des Éclats d'Aura pour le profil
   const auraShards = storage.cosmeticsInventory?.auraShards ?? 0;
@@ -622,8 +601,7 @@ export default function App() {
 
         {currentView === 'calendar' && (
           <CalendarView
-            activities={mappedActivities}
-            logs={mappedLogs}
+            data={calendarData}
             onNavigate={setCurrentView as any}
             onSelectDate={handleSelectDate}
           />
@@ -672,9 +650,7 @@ export default function App() {
       {showDayDetailModal && selectedDate && (
         <DayDetailModal
           date={selectedDate}
-          activities={mappedActivities}
-          logs={mappedLogs}
-          notes={mappedNotes}
+          data={calendarData}
           onClose={() => setShowDayDetailModal(false)}
           onSaveNote={(date, mood, note) => handleSaveJournal(mood, note, date)}
         />
