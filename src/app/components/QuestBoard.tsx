@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Scroll, Swords, Crown, History, Hourglass, Sparkles, Check, X, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Scroll, Swords, Crown, History, Hourglass, Sparkles, Check, X, RotateCcw, AlertTriangle, Gem, Clock } from 'lucide-react';
 import type { StorageVersioned } from '../storage/types';
 import { SystemPanel } from './system/SystemPanel';
 import { SystemCard } from './system/SystemCard';
@@ -75,8 +75,10 @@ export function QuestBoard({ storage, onAccept, onDecline, onClaim, nowUtc }: Qu
     if (!q) return;
     run(q.id, async () => {
       const res = await onDecline(q.id);
-      if (res.success) toast('Proposition refusée', { description: 'Aucune pénalité. Elle pourra revenir lors d\'un prochain cycle.' });
-      else notifyMutationFailure(res.error);
+      if (res.success) {
+        if (q.legendaryTier) toast('Épreuve légendaire reportée', { description: 'Elle reviendra dans 7 jours, identique.' });
+        else toast('Proposition refusée', { description: 'Aucune pénalité. Elle pourra revenir lors d\'un prochain cycle.' });
+      } else notifyMutationFailure(res.error);
     });
   };
 
@@ -85,7 +87,7 @@ export function QuestBoard({ storage, onAccept, onDecline, onClaim, nowUtc }: Qu
       notifyClaimOutcome(await onClaim(q.id), q.id);
     });
 
-  const proposalsCount = model.dailyProposals.length + model.mainProposals.length;
+  const proposalsCount = model.dailyProposals.length + model.mainProposals.length + model.legendaryProposals.length;
 
   return (
     <div className="space-y-6 pb-24 md:pb-6" data-testid="quest-board">
@@ -139,6 +141,14 @@ export function QuestBoard({ storage, onAccept, onDecline, onClaim, nowUtc }: Qu
           <EmptyState text="Aucune proposition pour l'instant. De nouvelles quêtes arrivent chaque jour à partir de tes habitudes, tâches et projets." />
         ) : (
           <div className="space-y-5">
+            {model.legendaryProposals.length > 0 && (
+              <ProposalGroup title="Légendaires" hint="N'expirent jamais. « Plus tard » la masque 7 jours.">
+                {model.legendaryProposals.map(q => (
+                  <ProposalCard key={q.id} quest={q} busy={busyId === q.id} disabled={busyId !== null}
+                    onAccept={() => accept(q)} onDecline={() => setDeclineTarget(q)} />
+                ))}
+              </ProposalGroup>
+            )}
             {model.dailyProposals.length > 0 && (
               <ProposalGroup title="Quotidiennes" hint="Expirent à minuit si elles ne sont pas acceptées.">
                 {model.dailyProposals.map(q => (
@@ -219,20 +229,26 @@ export function QuestBoard({ storage, onAccept, onDecline, onClaim, nowUtc }: Qu
       <SystemModal
         open={declineTarget !== null}
         onOpenChange={open => { if (!open) setDeclineTarget(null); }}
-        title="Refuser cette quête ?"
+        title={declineTarget?.legendaryTier ? 'Reporter cette épreuve ?' : 'Refuser cette quête ?'}
         description={declineTarget?.title}
         variant="purple"
         actions={
           <>
             <SystemButton variant="ghost" onClick={() => setDeclineTarget(null)}>Annuler</SystemButton>
-            <SystemButton variant="danger" onClick={confirmDecline}>Refuser</SystemButton>
+            <SystemButton variant="danger" onClick={confirmDecline}>{declineTarget?.legendaryTier ? 'Plus tard' : 'Refuser'}</SystemButton>
           </>
         }
       >
-        <p className="text-sm text-[#CBD5E1]">
-          Aucune pénalité. Cette proposition ne reviendra pas {declineTarget?.type === 'daily' ? "aujourd'hui" : 'cette semaine'},
-          mais elle pourra être proposée à nouveau ensuite.
-        </p>
+        {declineTarget?.legendaryTier ? (
+          <p className="text-sm text-[#CBD5E1]">
+            Aucune pénalité. L'épreuve n'est pas perdue : elle reviendra dans 7 jours, avec la même récompense.
+          </p>
+        ) : (
+          <p className="text-sm text-[#CBD5E1]">
+            Aucune pénalité. Cette proposition ne reviendra pas {declineTarget?.type === 'daily' ? "aujourd'hui" : 'cette semaine'},
+            mais elle pourra être proposée à nouveau ensuite.
+          </p>
+        )}
       </SystemModal>
     </div>
   );
@@ -266,7 +282,7 @@ function ProposalCard({ quest, busy, disabled, onAccept, onDecline }: {
   onDecline: () => void;
 }) {
   return (
-    <QuestCard quest={quest} accent="cyan">
+    <QuestCard quest={quest} accent={quest.legendaryTier ? 'gold' : 'cyan'}>
       <div className="flex flex-wrap items-center gap-2">
         <SystemButton
           variant="primary"
@@ -282,10 +298,10 @@ function ProposalCard({ quest, busy, disabled, onAccept, onDecline }: {
           variant="ghost"
           size="sm"
           disabled={disabled}
-          leftIcon={<X className="w-4 h-4" aria-hidden="true" />}
+          leftIcon={quest.legendaryTier ? <Clock className="w-4 h-4" aria-hidden="true" /> : <X className="w-4 h-4" aria-hidden="true" />}
           onClick={onDecline}
         >
-          Refuser
+          {quest.legendaryTier ? 'Plus tard' : 'Refuser'}
         </SystemButton>
       </div>
       {quest.acceptBlockedReason && (
@@ -309,7 +325,13 @@ function QuestCard({ quest, accent, children }: {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <SystemBadge rank={quest.rank} size="sm">Rang {quest.rank}</SystemBadge>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">{quest.typeLabel}</span>
+            {quest.legendaryTier ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#F5C451]">
+                <Gem className="w-3 h-3" aria-hidden="true" /> {quest.typeLabel} · palier {quest.legendaryTier}
+              </span>
+            ) : (
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">{quest.typeLabel}</span>
+            )}
             {quest.rolloverCount > 0 && (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#A855F7]">
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
@@ -324,7 +346,11 @@ function QuestCard({ quest, accent, children }: {
           <p className="text-lg font-black text-[#F8FAFC] tabular-nums">{quest.announcedXp} XP</p>
           <p className="text-xs font-bold text-[#38BDF8]">+{quest.auraShards} ÉA</p>
           {quest.cosmeticsCount > 0 && (
-            <p className="text-[11px] text-[#F5C451]">+{quest.cosmeticsCount} objet{quest.cosmeticsCount > 1 ? 's' : ''}</p>
+            <p className="text-[11px] text-[#F5C451]">
+              {quest.cosmeticNames.length > 0
+                ? quest.cosmeticNames.map(n => `+ ${n}`).join(' · ')
+                : `+${quest.cosmeticsCount} objet${quest.cosmeticsCount > 1 ? 's' : ''}`}
+            </p>
           )}
         </div>
       </div>

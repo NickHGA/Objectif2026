@@ -1,7 +1,10 @@
 import type { StorageVersioned } from '../storage/types';
 import type { Quest, QuestCriterion, QuestStatus } from '../types/quests';
 import { calculateExpectedNativeXp } from './questValidation';
-import { toLocalDateKey } from './dateUtils';
+import { toLocalDateKey, addDaysToDateKey } from './dateUtils';
+
+/** P1-08f : jours calendaires avant qu'une légendaire « reportée à plus tard » soit reproposée. */
+export const LEGENDARY_DEFER_DAYS = 7;
 import { executeStorageMutation } from '../storage/storageTransaction';
 
 /**
@@ -85,10 +88,11 @@ export function acceptQuest(
     }
   }
 
-  // A4 : au plus MAX_ACTIVE_MAIN_QUESTS quêtes principales en cours (active ou ready_to_claim)
-  if (quest.type === 'main') {
+  // A4 : au plus MAX_ACTIVE_MAIN_QUESTS quêtes principales en cours (active ou ready_to_claim).
+  // P1-08f : les légendaires ne comptent pas dans cette limite et n'y sont pas soumises.
+  if (quest.type === 'main' && !quest.legendaryTier) {
     const activeMain = (storage.quests || []).filter(
-      q => q && q.id !== quest.id && q.type === 'main' && (q.status === 'active' || q.status === 'ready_to_claim')
+      q => q && q.id !== quest.id && q.type === 'main' && !q.legendaryTier && (q.status === 'active' || q.status === 'ready_to_claim')
     ).length;
     if (activeMain >= MAX_ACTIVE_MAIN_QUESTS) {
       throw new Error(
@@ -126,12 +130,21 @@ export function acceptQuest(
 export function declineQuest(
   storage: StorageVersioned,
   questId: string,
-  nowUtc: string = new Date().toISOString()
+  nowUtc: string = new Date().toISOString(),
+  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone
 ): Quest {
   const quest = findQuest(storage, questId);
   assertQuestTransition(quest.status, 'declined', questId);
   if (isNaN(Date.parse(nowUtc))) {
     throw new Error(`INVALID_DATE: horodatage de refus invalide "${nowUtc}"`);
+  }
+  // P1-08f : une légendaire n'est jamais consommée par un refus. Elle reste proposée (même identité,
+  // même récompense) et revient 7 jours calendaires locaux plus tard ; chaque report est tracé.
+  if (quest.legendaryTier) {
+    const todayLocal = toLocalDateKey(new Date(Date.parse(nowUtc)), timeZone);
+    quest.deferredUntilLocalDate = addDaysToDateKey(todayLocal, LEGENDARY_DEFER_DAYS);
+    quest.deferrals = [...(Array.isArray(quest.deferrals) ? quest.deferrals : []), nowUtc];
+    return quest;
   }
   quest.status = 'declined';
   quest.declinedAtUtc = nowUtc;
@@ -160,11 +173,12 @@ export async function acceptQuestTransaction(
 export async function declineQuestTransaction(
   questId: string,
   onStateUpdated: (next: StorageVersioned) => void,
-  nowUtc?: string
+  nowUtc?: string,
+  timeZone?: string
 ): Promise<{ success: boolean; result?: Quest; error?: string }> {
   return executeStorageMutation(
     fresh => {
-      const quest = declineQuest(fresh, questId, nowUtc);
+      const quest = declineQuest(fresh, questId, nowUtc, timeZone);
       return { next: fresh, result: quest };
     },
     onStateUpdated

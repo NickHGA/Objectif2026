@@ -1,172 +1,144 @@
-import { Activity, DailyLog } from '../types';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
-import { isActivityScheduledForDate } from '../utils/penaltyUtils';
-import { getTodayDate, toLocalDateKey } from '../utils/dateUtils';
+import { useMemo, useState } from 'react';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { getTodayDate } from '../utils/dateUtils';
+import { buildCalendarMonth, shiftMonth, type CalendarDay, type CalendarInput } from '../utils/calendarModel';
 
 interface CalendarViewProps {
-  activities: Activity[];
-  logs: DailyLog[];
-  onNavigate: (view: 'dashboard' | 'activities' | 'stats' | 'calendar') => void;
+  /** Collections V3 lues par le modèle (P2-03). */
+  data: CalendarInput;
+  onNavigate: (view: 'dashboard') => void;
   onSelectDate: (date: string) => void;
+  /** Jour local courant (tests) ; par défaut, celui du navigateur. */
+  today?: string;
 }
 
-export function CalendarView({ activities, logs, onNavigate, onSelectDate }: CalendarViewProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+/** Une pastille par type d'élément présent ce jour (P2-03). */
+export const CALENDAR_LEGEND = [
+  { key: 'habits', label: 'Habitudes faites', dot: 'bg-emerald-400' },
+  { key: 'tasks', label: 'Tâches (échéance ou terminée)', dot: 'bg-amber-400' },
+  { key: 'journal', label: 'Journal', dot: 'bg-fuchsia-400' },
+  { key: 'quests', label: 'Quêtes quotidiennes', dot: 'bg-cyan-400' },
+  { key: 'sessions', label: 'Sessions', dot: 'bg-sky-500' },
+] as const;
 
-  const getDaysInMonth = (date: Date) => {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-    const daysInMonth = lastDay.getDate();
-    const startDayOfWeek = firstDay.getDay();
+// Semaine commençant le lundi (locale fr de date-fns, weekStartsOn = 1).
+const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
+  format(new Date(2026, 0, 5 + i), 'EEEEEE', { locale: fr }).replace('.', '')
+);
 
-    const days: (Date | null)[] = [];
+const dayLabel = (day: CalendarDay): string => {
+  const parts: string[] = [];
+  if (day.habits.length) parts.push(`${day.habits.length} habitude(s)`);
+  if (day.tasks.length) parts.push(`${day.tasks.length} tâche(s)`);
+  if (day.journal.length) parts.push('journal');
+  if (day.quests.length) parts.push(`${day.quests.length} quête(s)`);
+  if (day.sessions.length) parts.push(`${day.sessions.length} session(s)`);
+  return parts.length ? parts.join(', ') : 'aucun élément';
+};
 
-    // Add empty cells for days before month starts
-    for (let i = 0; i < startDayOfWeek; i++) {
-      days.push(null);
-    }
+export function CalendarView({ data, onNavigate, onSelectDate, today: todayProp }: CalendarViewProps) {
+  const today = todayProp ?? getTodayDate();
+  const [todayYear, todayMonth] = today.split('-').map(Number);
+  const [shown, setShown] = useState({ year: todayYear, month: todayMonth });
 
-    // Add days of month
-    for (let i = 1; i <= daysInMonth; i++) {
-      days.push(new Date(year, month, i));
-    }
-
-    return days;
-  };
-
-  const getDayStatus = (date: Date | null) => {
-    if (!date) return null;
-
-    const dateStr = toLocalDateKey(date);
-    const scheduledActivities = activities.filter(a =>
-      isActivityScheduledForDate(a, dateStr) &&
-      new Date(a.createdAt) <= date
-    );
-
-    if (scheduledActivities.length === 0) return 'none';
-
-    const dayLogs = logs.filter(l => l.date === dateStr);
-    const completed = dayLogs.filter(l => l.completed).length;
-    const total = scheduledActivities.length;
-
-    if (completed === 0) return 'missed';
-    if (completed === total) return 'perfect';
-    return 'partial';
-  };
-
-  const navigateMonth = (direction: 'prev' | 'next') => {
-    setCurrentMonth(prev => {
-      const newDate = new Date(prev);
-      newDate.setMonth(prev.getMonth() + (direction === 'next' ? 1 : -1));
-      return newDate;
-    });
-  };
-
-  const days = getDaysInMonth(currentMonth);
-  const monthName = currentMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  const today = getTodayDate();
+  const view = useMemo(
+    () => buildCalendarMonth(data, shown.year, shown.month, today),
+    [data, shown.year, shown.month, today]
+  );
+  const monthName = format(new Date(shown.year, shown.month - 1, 1), 'LLLL yyyy', { locale: fr });
+  const isCurrentMonth = shown.year === todayYear && shown.month === todayMonth;
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-500">
-      {/* Header */}
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
+        <div className="max-w-2xl mx-auto px-1 sm:px-4 py-3 flex items-center justify-between gap-0.5 sm:gap-2">
+          <button
+            onClick={() => onNavigate('dashboard')}
+            aria-label="Retour au tableau de bord"
+            className="shrink-0 min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
+          >
+            <ArrowLeft className="w-6 h-6" />
+          </button>
+          <div className="flex flex-1 min-w-0 items-center justify-center">
             <button
-              onClick={() => onNavigate('dashboard')}
-              className="p-2 rounded-lg hover:bg-white/5 transition-colors"
+              onClick={() => setShown(s => shiftMonth(s.year, s.month, -1))}
+              aria-label="Mois précédent"
+              className="shrink-0 min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
             >
-              <ArrowLeft className="w-6 h-6" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigateMonth('prev')}
-                className="p-2 rounded-lg hover:bg-white/5 transition-colors"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <h1 className="text-xl font-bold capitalize">{monthName}</h1>
-              <button
-                onClick={() => navigateMonth('next')}
-                className="p-2 rounded-lg hover:bg-white/5 transition-colors"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="w-10" /> {/* Spacer */}
+            <h1 className="min-w-0 truncate text-sm sm:text-xl font-bold capitalize text-center" aria-live="polite">{monthName}</h1>
+            <button
+              onClick={() => setShown(s => shiftMonth(s.year, s.month, 1))}
+              aria-label="Mois suivant"
+              className="shrink-0 min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
           </div>
+          <button
+            onClick={() => setShown({ year: todayYear, month: todayMonth })}
+            disabled={isCurrentMonth}
+            className="shrink-0 min-h-11 px-2 text-xs sm:text-sm rounded-lg border border-white/10 hover:bg-white/5 transition-colors disabled:opacity-40"
+          >
+            Aujourd'hui
+          </button>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-6">
-        {/* Legend */}
-        <div className="mb-6 flex flex-wrap gap-4 justify-center text-xs">
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-green-500/30 border-2 border-green-500" />
-            <span className="text-gray-400">100% complété</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-yellow-500/30 border-2 border-yellow-500" />
-            <span className="text-gray-400">Partiellement complété</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-red-500/30 border-2 border-red-500" />
-            <span className="text-gray-400">Raté</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-white/5 border-2 border-white/10" />
-            <span className="text-gray-400">Pas d'activité</span>
-          </div>
-        </div>
+      <div className="max-w-2xl mx-auto px-2 sm:px-4 py-4">
+        <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-2 justify-center text-xs" aria-label="Légende">
+          {CALENDAR_LEGEND.map(item => (
+            <li key={item.key} className="flex items-center gap-1.5">
+              <span className={`w-2.5 h-2.5 rounded-full ${item.dot}`} />
+              <span className="text-gray-400">{item.label}</span>
+            </li>
+          ))}
+        </ul>
 
-        {/* Calendar grid */}
-        <div className="bg-white/5 rounded-xl p-4 border border-white/10">
-          {/* Weekday headers */}
-          <div className="grid grid-cols-7 gap-2 mb-2">
-            {['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'].map(day => (
-              <div key={day} className="text-center text-xs text-gray-400 font-semibold py-2">
-                {day}
+        <div className="bg-white/5 rounded-xl p-1.5 sm:p-4 border border-white/10" role="grid" aria-label={`Calendrier ${monthName}`}>
+          <div className="grid grid-cols-7 gap-1 mb-1" role="row">
+            {WEEKDAYS.map(d => (
+              <div key={d} role="columnheader" className="text-center text-xs text-gray-400 font-semibold py-1 capitalize">
+                {d}
               </div>
             ))}
           </div>
 
-          {/* Calendar days */}
-          <div className="grid grid-cols-7 gap-2">
-            {days.map((date, index) => {
-              if (!date) {
-                return <div key={index} className="aspect-square" />;
-              }
-
-              const dateStr = toLocalDateKey(date);
-              const status = getDayStatus(date);
-              const isToday = dateStr === today;
-              const isFuture = date > new Date();
-
-              let bgColor = 'bg-white/5 border-white/10';
-              if (status === 'perfect') bgColor = 'bg-green-500/30 border-green-500';
-              else if (status === 'partial') bgColor = 'bg-yellow-500/30 border-yellow-500';
-              else if (status === 'missed') bgColor = 'bg-red-500/30 border-red-500';
-
-              return (
-                <button
-                  key={index}
-                  onClick={() => onSelectDate(dateStr)}
-                  disabled={isFuture}
-                  className={`aspect-square rounded-lg border-2 transition-all hover:scale-105 ${bgColor} ${isToday ? 'ring-2 ring-blue-500' : ''
-                    } ${isFuture ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
-                >
-                  <div className="flex flex-col items-center justify-center h-full">
-                    <span className={`text-sm ${isToday ? 'font-bold text-blue-400' : 'text-white'}`}>
-                      {date.getDate()}
+          {view.weeks.map(week => (
+            <div key={week[0].date} className="grid grid-cols-7 gap-1 mb-1" role="row">
+              {week.map(cell => {
+                const { day } = cell;
+                const overdue = day.tasks.some(t => t.overdue);
+                return (
+                  <button
+                    key={cell.date}
+                    role="gridcell"
+                    data-date={cell.date}
+                    onClick={() => onSelectDate(cell.date)}
+                    aria-label={`${cell.date} : ${dayLabel(day)}`}
+                    aria-current={cell.isToday ? 'date' : undefined}
+                    className={`min-h-11 aspect-square rounded-lg border transition-colors flex flex-col items-center justify-center gap-1 hover:bg-white/10 ${
+                      cell.inMonth ? 'bg-white/5 border-white/10' : 'bg-transparent border-transparent opacity-40'
+                    } ${cell.isToday ? 'ring-2 ring-blue-500' : ''} ${overdue ? 'border-red-500/60' : ''}`}
+                  >
+                    <span className={`text-sm leading-none ${cell.isToday ? 'font-bold text-blue-400' : 'text-white'}`}>
+                      {Number(cell.date.slice(8))}
                     </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    {day.total > 0 && (
+                      <span className="flex flex-wrap justify-center gap-0.5 max-w-full px-0.5" aria-hidden="true">
+                        {CALENDAR_LEGEND.filter(l => day[l.key].length > 0).map(l => (
+                          <span key={l.key} className={`w-1.5 h-1.5 rounded-full ${l.dot}`} />
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
     </div>

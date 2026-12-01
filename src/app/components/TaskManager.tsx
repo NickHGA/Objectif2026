@@ -209,7 +209,23 @@ export function TaskManager({
           {filteredTasks.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <ListTodo className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
-              <p className="text-sm font-bold">Aucune tâche trouvée</p>
+              {tasks.length === 0 ? (
+                <>
+                  <p className="text-sm font-bold">Aucune tâche créée</p>
+                  <p className="text-xs mt-1">Ajoute une tâche : chaque tâche terminée rapporte 25 XP.</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-bold">Aucune tâche pour ces filtres</p>
+                  <button
+                    type="button"
+                    onClick={() => { setFilterDomain('all'); setFilterStatus('all'); }}
+                    className="text-xs mt-2 underline hover:text-foreground"
+                  >
+                    Afficher toutes les tâches
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             filteredTasks.map(task => {

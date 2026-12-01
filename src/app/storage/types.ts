@@ -8,7 +8,7 @@ import { Project } from '../types/projects';
 import { Task } from '../types/tasks';
 import { JournalEntry } from '../types/journal';
 import { XPEvent, Badge } from '../types/gamification';
-import { Quest, QuestAllocationRecord, UserCosmeticsInventory, AuraTransaction } from '../types/quests';
+import { Quest, QuestAllocationRecord, UserCosmeticsInventory, AuraTransaction, QuestDifficultyState } from '../types/quests';
 
 export type Theme = 'aura-system' | 'dark-default' | 'dark-blue' | 'dark-purple' | 'dark-green' | 'light-default' | 'mixed-glass';
 
@@ -96,6 +96,11 @@ export interface StorageVersioned {
    * antérieures : ouvert au chargement par ensureAuraLedger (utils/auraLedger.ts).
    */
   auraLedger?: AuraTransaction[];
+  /**
+   * Difficulté adaptative des quêtes (P2-01). Optionnelle, sans changement de version : absente,
+   * elle est initialisée au rang du chasseur plafonné à B (utils/questDifficulty.ts).
+   */
+  questDifficulty?: QuestDifficultyState;
   
   // === SETTINGS ===
   settings: AppSettings;

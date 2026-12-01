@@ -1,4 +1,4 @@
-import { useState, useEffect, type ComponentProps } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense, type ComponentProps } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
   Domain,
@@ -12,26 +12,19 @@ import {
   JournalEntry,
   XPEvent,
   AppSettings,
-  Activity,
-  DailyLog,
-  DailyNote,
 } from './types';
 import { useLocalStorage } from './storage/useLocalStorage';
+import type { StorageVersioned } from './storage/types';
 import { AppNavigation, AppView } from './components/AppNavigation';
 import { DashboardLayout } from './components/dashboard/DashboardLayout';
 import { Dashboard } from './components/Dashboard';
 import { HabitManager } from './components/HabitManager';
 import { TaskManager } from './components/TaskManager';
 import { ProjectManager } from './components/ProjectManager';
-import { Statistics } from './components/Statistics';
-import { CalendarView } from './components/CalendarView';
-import { DailyNoteModal } from './components/DailyNoteModal';
-import { SettingsModal } from './components/SettingsModal';
-import { GoalModal } from './components/GoalModal';
-import { DayDetailModal } from './components/DayDetailModal';
 import { BadgeNotification } from './components/BadgeNotification';
 import { getTodayDate, addDaysToDateKey, isoToLocalDateKey } from './utils/dateUtils';
-import { checkNewBadges } from './utils/badgeUtils';
+import { awardBadges } from './utils/badgeUtils';
+import type { CalendarInput } from './utils/calendarModel';
 import { applyTheme } from './utils/themeUtils';
 import { calculateLevelInfo, calculateHunterRank } from './utils/auraUtils';
 import { HunterProfilePanel } from './components/dashboard/HunterProfilePanel';
@@ -43,7 +36,6 @@ import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/st
 import { findQuestsTargetingEntity, acceptQuestTransaction, declineQuestTransaction } from './utils/questLifecycle';
 import { QuestBoard } from './components/QuestBoard';
 import { FocusSessionPanel } from './components/FocusSessionPanel';
-import { CosmeticShop } from './components/CosmeticShop';
 import { buildEquippedProfileView } from './utils/shopModel';
 import { getHunterName, renameHunterTransaction } from './utils/hunterProfile';
 import { SystemModal } from './components/system/SystemModal';
@@ -60,6 +52,16 @@ import {
   applyCompleteSession,
   claimQuestTransaction,
 } from './utils/questContributionEngine';
+
+
+// P3-01 : vues secondaires et modales chargées à la demande (bundle initial allégé).
+const Statistics = lazy(() => import('./components/Statistics').then(m => ({ default: m.Statistics })));
+const CalendarView = lazy(() => import('./components/CalendarView').then(m => ({ default: m.CalendarView })));
+const DailyNoteModal = lazy(() => import('./components/DailyNoteModal').then(m => ({ default: m.DailyNoteModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then(m => ({ default: m.SettingsModal })));
+const GoalModal = lazy(() => import('./components/GoalModal').then(m => ({ default: m.GoalModal })));
+const DayDetailModal = lazy(() => import('./components/DayDetailModal').then(m => ({ default: m.DayDetailModal })));
+const CosmeticShop = lazy(() => import('./components/CosmeticShop').then(m => ({ default: m.CosmeticShop })));
 
 export default function App() {
   const [storage, setStorage, setStorageState, loadReport] = useLocalStorage();
@@ -102,7 +104,9 @@ export default function App() {
   const [showDayDetailModal, setShowDayDetailModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [newBadge, setNewBadge] = useState<Badge | null>(null);
+  // P2-04 : badges obtenus, affichés un par un.
+  const [badgeQueue, setBadgeQueue] = useState<Badge[]>([]);
+  const closeBadgeNotification = useCallback(() => setBadgeQueue(q => q.slice(1)), []);
 
   // Appliquer le thème
   useEffect(() => {
@@ -157,9 +161,22 @@ export default function App() {
     notifyAllocationWarning(allocation.error);
   };
 
+  // P2-04 : attribution des badges dans la transaction de l'action déclencheuse. `out` est vidé à chaque
+  // exécution du rappel ; les badges ne sont notifiés qu'après succès disque (awardedBadgesNotify).
+  const withBadges = (next: StorageVersioned, out: Badge[]): StorageVersioned => {
+    const res = awardBadges(next, today, new Date().toISOString());
+    out.length = 0;
+    out.push(...res.awarded);
+    return res.updatedStorage;
+  };
+  const notifyAwardedBadges = (saved: boolean, awarded: Badge[]) => {
+    if (saved && awarded.length > 0) setBadgeQueue(q => [...q, ...awarded]);
+  };
+
   // 1. Toggle Habitude du jour (+15 XP)
   const handleToggleHabit = async (habitId: string) => {
     const allocation: AllocationFailure = {};
+    const awarded: Badge[] = [];
     let sealedQuestCount = 0; // A1-c : quêtes réclamées concernées par un décochage (inchangées)
     const res = await setStorage(prev => {
       const existingLog = (prev.habitLogs || []).find(l => l.habitId === habitId && l.date === today);
@@ -181,7 +198,7 @@ export default function App() {
 
       if (willBeCompleted) {
         const completedRes = applyCompleteHabit(cloned, habitId, today);
-        return persistAllocationsKeepingAction(completedRes.updatedStorage, allocation);
+        return withBadges(persistAllocationsKeepingAction(completedRes.updatedStorage, allocation), awarded);
       } else {
         const uncompleteRes = applyUncompleteHabit(cloned, habitId, today);
         sealedQuestCount = uncompleteRes.sealedQuestIds.length;
@@ -189,12 +206,14 @@ export default function App() {
       }
     });
     reportAllocationFailure(res.success, allocation, 'habitude');
+    notifyAwardedBadges(res.success, awarded);
     if (res.success) notifySealedQuestsUnchanged(sealedQuestCount);
   };
 
   // 2. Toggle Tâche (+25 XP)
   const handleToggleTask = async (taskId: string) => {
     const allocation: AllocationFailure = {};
+    const awarded: Badge[] = [];
     let sealedQuestCount = 0; // A1-c : quêtes réclamées concernées par un décochage (inchangées)
     const res = await setStorage(prev => {
       const task = (prev.tasks || []).find(t => t.id === taskId);
@@ -216,7 +235,7 @@ export default function App() {
 
       if (willComplete) {
         const completedRes = applyCompleteTask(cloned, taskId);
-        return persistAllocationsKeepingAction(completedRes.updatedStorage, allocation);
+        return withBadges(persistAllocationsKeepingAction(completedRes.updatedStorage, allocation), awarded);
       } else {
         const uncompleteRes = applyUncompleteTask(cloned, taskId);
         sealedQuestCount = uncompleteRes.sealedQuestIds.length;
@@ -224,6 +243,7 @@ export default function App() {
       }
     });
     reportAllocationFailure(res.success, allocation, 'tâche');
+    notifyAwardedBadges(res.success, awarded);
     if (res.success) notifySealedQuestsUnchanged(sealedQuestCount);
   };
 
@@ -282,15 +302,17 @@ export default function App() {
   };
 
   // 4. Ajout / Suppression Habitude
-  const handleAddHabit = (habitData: Omit<Habit, 'id'>) => {
+  const handleAddHabit = async (habitData: Omit<Habit, 'id'>) => {
     const newHabit: Habit = {
       ...habitData,
       id: crypto.randomUUID(),
     };
-    setStorage(prev => ({
+    const awarded: Badge[] = [];
+    const res = await setStorage(prev => withBadges({
       ...prev,
       habits: [...prev.habits, newHabit],
-    }));
+    }, awarded));
+    notifyAwardedBadges(res.success, awarded);
   };
 
   const handleDeleteHabit = (id: string) => {
@@ -344,7 +366,7 @@ export default function App() {
   };
 
   // 6. Objectifs
-  const handleCreateGoal = (type: GoalType, targetRate: number) => {
+  const handleCreateGoal = async (type: GoalType, targetRate: number) => {
     const newGoal: Goal = {
       id: crypto.randomUUID(),
       title: type === 'weekly' ? 'Objectif de la semaine' : 'Objectif du mois',
@@ -361,17 +383,20 @@ export default function App() {
       targetRate,
     };
 
-    setStorage(prev => ({
+    const awarded: Badge[] = [];
+    setShowGoalModal(false);
+    const res = await setStorage(prev => withBadges({
       ...prev,
       goals: [newGoal, ...prev.goals],
-    }));
-    setShowGoalModal(false);
+    }, awarded));
+    notifyAwardedBadges(res.success, awarded);
   };
 
   // 7. Journal du jour (+20 XP)
   const handleSaveJournal = async (mood: any, noteText: string, customDate?: string) => {
     const targetDate = customDate || today;
     const allocation: AllocationFailure = {};
+    const awarded: Badge[] = [];
     const res = await setStorage(prev => {
       const cloned: typeof prev = {
         ...prev,
@@ -386,9 +411,10 @@ export default function App() {
         }))
       };
       const savedRes = applySaveJournalEntry(cloned, { date: targetDate, mood, reflection: noteText });
-      return persistAllocationsKeepingAction(savedRes.updatedStorage, allocation);
+      return withBadges(persistAllocationsKeepingAction(savedRes.updatedStorage, allocation), awarded);
     });
     reportAllocationFailure(res.success, allocation, 'journal');
+    notifyAwardedBadges(res.success, awarded);
   };
 
   // 8. Sauvegarder Paramètres
@@ -436,35 +462,16 @@ export default function App() {
     setShowDayDetailModal(true);
   };
 
-  // Mappings de compatibilité pour les vues CalendarView et Statistics
-  const mappedActivities: Activity[] = habits.map(h => ({
-    id: h.id,
-    name: h.name,
-    type: 'time',
-    value: h.objective,
-    unit: h.unit,
-    category: (h.domain === 'sport' ? 'sport' : h.domain === 'university' ? 'etudes' : h.domain === 'tech' ? 'projet' : 'autre') as any,
-    color: h.color,
-    createdAt: '2026-01-01',
-  }));
-
-  const mappedLogs: DailyLog[] = habitLogs.map(l => ({
-    id: l.id,
-    activityId: l.habitId,
-    date: l.date,
-    completed: l.completed,
-    actualValue: l.actualValue,
-    comment: l.comment,
-    completedAt: l.completedAt,
-  }));
-
-  const mappedNotes: DailyNote[] = journalEntries.map(j => ({
-    id: j.id,
-    date: j.date,
-    mood: (j.mood as any) || 'good',
-    note: j.reflection || '',
-    createdAt: j.createdAt,
-  }));
+  // P2-03 : calendrier et détail du jour lisent directement les collections V3.
+  const calendarData: CalendarInput = {
+    habits,
+    habitLogs,
+    tasks,
+    journalEntries,
+    sessions: storage.sessions || [],
+    quests: storage.quests || [],
+    archivedQuests: storage.archivedQuests || [],
+  };
 
   // P1-07 : solde et dernières écritures du registre des Éclats d'Aura pour le profil
   const auraShards = storage.cosmeticsInventory?.auraShards ?? 0;
@@ -532,6 +539,7 @@ export default function App() {
         }
       >
         {/* Vues de l'application */}
+        <Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground" role="status">Chargement…</div>}>
         {currentView === 'dashboard' && (
           <div className="space-y-6">
           <FocusSessionPanel onComplete={handleCompleteSession} />
@@ -605,26 +613,29 @@ export default function App() {
 
         {currentView === 'stats' && (
           <Statistics
-            activities={mappedActivities}
-            logs={mappedLogs}
+            habits={habits}
+            habitLogs={habitLogs}
+            tasks={tasks}
+            xpEvents={xpEvents}
+            quests={storage.quests || []}
+            archivedQuests={storage.archivedQuests || []}
             badges={badges}
-            goals={goals}
             onNavigate={setCurrentView as any}
-            onCreateGoal={() => setShowGoalModal(true)}
           />
         )}
 
         {currentView === 'calendar' && (
           <CalendarView
-            activities={mappedActivities}
-            logs={mappedLogs}
+            data={calendarData}
             onNavigate={setCurrentView as any}
             onSelectDate={handleSelectDate}
           />
         )}
+        </Suspense>
       </DashboardLayout>
 
       {/* Modales */}
+      <Suspense fallback={null}>
       {showJournalModal && (
         <DailyNoteModal
           existingNote={
@@ -664,13 +675,12 @@ export default function App() {
       {showDayDetailModal && selectedDate && (
         <DayDetailModal
           date={selectedDate}
-          activities={mappedActivities}
-          logs={mappedLogs}
-          notes={mappedNotes}
+          data={calendarData}
           onClose={() => setShowDayDetailModal(false)}
           onSaveNote={(date, mood, note) => handleSaveJournal(mood, note, date)}
         />
       )}
+      </Suspense>
 
       {/* Notifications système (erreurs de mutation, réclamations) — montage unique */}
       <Toaster theme="dark" position="top-center" richColors closeButton />
@@ -686,10 +696,11 @@ export default function App() {
       </SystemModal>
 
       {/* Notification de badge débloqué */}
-      {newBadge && (
+      {badgeQueue.length > 0 && (
         <BadgeNotification
-          badge={newBadge}
-          onClose={() => setNewBadge(null)}
+          key={badgeQueue[0].id}
+          badge={badgeQueue[0]}
+          onClose={closeBadgeNotification}
         />
       )}
     </div>
