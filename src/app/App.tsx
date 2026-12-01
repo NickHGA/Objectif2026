@@ -605,12 +605,14 @@ export default function App() {
 
         {currentView === 'stats' && (
           <Statistics
-            activities={mappedActivities}
-            logs={mappedLogs}
+            habits={habits}
+            habitLogs={habitLogs}
+            tasks={tasks}
+            xpEvents={xpEvents}
+            quests={storage.quests || []}
+            archivedQuests={storage.archivedQuests || []}
             badges={badges}
-            goals={goals}
             onNavigate={setCurrentView as any}
-            onCreateGoal={() => setShowGoalModal(true)}
           />
         )}
 
