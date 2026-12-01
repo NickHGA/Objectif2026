@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { Shield, Sparkles, Award, Flame, CheckCircle2, Zap, ShoppingBag } from 'lucide-react';
+import { Shield, Sparkles, Award, Flame, CheckCircle2, Zap, ShoppingBag, Pencil, Check, X } from 'lucide-react';
+import { HUNTER_NAME_MAX_LENGTH } from '../../utils/hunterProfile';
+import { describeStorageError } from '../../utils/storageErrors';
 import { LevelInfo } from '../../utils/auraUtils';
 import { HunterRank, SystemBadge } from '../system/SystemBadge';
 import { SystemProgress } from '../system/SystemProgress';
@@ -25,7 +27,82 @@ export interface HunterProfilePanelProps {
   equipped?: EquippedProfileView;
   /** Ouvre la Boutique et Inventaire. */
   onOpenShop?: () => void;
+  /** Renomme le chasseur (P1-09) ; absent -> nom non modifiable ici. */
+  onRename?: (name: string) => Promise<{ success: boolean; error?: string }>;
   className?: string;
+}
+
+/** Nom du chasseur, modifiable sur place (P1-09) : Entrée valide, Échap annule, refus affiché sans rien écrire. */
+function HunterNameEditor({
+  name,
+  onRename,
+}: {
+  name: string;
+  onRename?: (name: string) => Promise<{ success: boolean; error?: string }>;
+}) {
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState(name);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const start = () => { setDraft(name); setError(null); setEditing(true); };
+  const cancel = () => { setEditing(false); setError(null); };
+  const save = async () => {
+    if (!onRename || saving) return;
+    setSaving(true);
+    const res = await onRename(draft);
+    setSaving(false);
+    if (res.success) { setEditing(false); setError(null); }
+    else setError(describeStorageError(res.error).message);
+  };
+
+  if (!editing) {
+    return (
+      <div className="mt-3 flex items-center justify-center gap-1.5">
+        <h3 className="text-base font-black font-orbitron tracking-wider text-foreground break-all" data-testid="hunter-name">
+          {name}
+        </h3>
+        {onRename && (
+          <button
+            type="button"
+            onClick={start}
+            className="rounded-md p-1 text-muted-foreground hover:text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label="Modifier le nom du chasseur"
+            title="Modifier le nom"
+          >
+            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="mt-3 w-full"
+      onSubmit={e => { e.preventDefault(); void save(); }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } }}
+    >
+      <div className="flex items-center gap-1.5">
+        <input
+          autoFocus
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          maxLength={HUNTER_NAME_MAX_LENGTH}
+          aria-label="Nom du chasseur"
+          aria-invalid={error ? true : undefined}
+          className="min-w-0 flex-1 rounded-md border border-border bg-background/60 px-2 py-1 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        />
+        <button type="submit" disabled={saving} aria-label="Enregistrer le nom" className="rounded-md p-1.5 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50">
+          <Check className="w-4 h-4" aria-hidden="true" />
+        </button>
+        <button type="button" onClick={cancel} aria-label="Annuler" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted">
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+      {error && <p role="alert" className="mt-1 text-[11px] text-rose-400">{error}</p>}
+    </form>
+  );
 }
 
 /**
@@ -72,6 +149,7 @@ export function HunterProfilePanel({
   auraHistory = [],
   equipped,
   onOpenShop,
+  onRename,
   className,
 }: HunterProfilePanelProps) {
   const avatarId = getRankAvatarId(hunterRank);
@@ -138,10 +216,8 @@ export function HunterProfilePanel({
           </div>
         </div>
 
-        {/* Nom du joueur */}
-        <h3 className="mt-3 text-base font-black font-orbitron tracking-wider text-foreground">
-          {playerName}
-        </h3>
+        {/* Nom du joueur (modifiable, P1-09) */}
+        <HunterNameEditor name={playerName} onRename={onRename} />
 
         {/* ── 4. BADGE DE RANG (E à LEGEND) ── */}
         <div className="mt-2 flex items-center justify-center gap-1.5">

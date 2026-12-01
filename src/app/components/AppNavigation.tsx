@@ -9,6 +9,7 @@ import {
   Settings,
   ScrollText,
   Store,
+  UserRound,
 } from 'lucide-react';
 
 export type AppView = 'dashboard' | 'quests' | 'habits' | 'tasks' | 'projects' | 'stats' | 'calendar' | 'shop';
@@ -17,9 +18,11 @@ interface AppNavigationProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   onOpenSettings: () => void;
+  /** Profil du chasseur, accessible depuis toutes les vues (P1-09). */
+  onOpenProfile?: () => void;
 }
 
-export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNavigationProps) {
+export function AppNavigation({ currentView, onNavigate, onOpenSettings, onOpenProfile }: AppNavigationProps) {
   const navItems: { id: AppView; label: string; icon: any }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'quests', label: 'Quêtes', icon: ScrollText },
@@ -61,6 +64,19 @@ export function AppNavigation({ currentView, onNavigate, onOpenSettings }: AppNa
               </button>
             );
           })}
+
+          {/* P1-09 : profil du chasseur (sur mobile, la colonne de profil n'est jamais affichée) */}
+          {onOpenProfile && (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className="flex shrink-0 flex-col items-center justify-center p-1 rounded-xl transition-all text-muted-foreground hover:text-foreground active:scale-95"
+              aria-label="Ouvrir le profil du chasseur"
+            >
+              <UserRound className="w-4 h-4 sm:w-5 sm:h-5 transition-transform" />
+              <span className="text-[9px] sm:text-[10px] mt-0.5 leading-none">Profil</span>
+            </button>
+          )}
 
           {/* Accès Paramètres accessible sur mobile depuis toutes les vues */}
           <button

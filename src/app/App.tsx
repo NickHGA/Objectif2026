@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ComponentProps } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
   Domain,
@@ -45,6 +45,8 @@ import { QuestBoard } from './components/QuestBoard';
 import { FocusSessionPanel } from './components/FocusSessionPanel';
 import { CosmeticShop } from './components/CosmeticShop';
 import { buildEquippedProfileView } from './utils/shopModel';
+import { getHunterName, renameHunterTransaction } from './utils/hunterProfile';
+import { SystemModal } from './components/system/SystemModal';
 import { purchaseCosmeticTransaction, equipCosmeticTransaction, unequipCosmeticTransaction } from './utils/cosmeticShop';
 import type { Session } from './types/sessions';
 import { useQuestCalendar } from './hooks/useQuestCalendar';
@@ -98,6 +100,7 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [showDayDetailModal, setShowDayDetailModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [newBadge, setNewBadge] = useState<Badge | null>(null);
 
@@ -421,6 +424,9 @@ export default function App() {
   const handleUnequipCosmetic = (slot: Parameters<typeof unequipCosmeticTransaction>[0]) =>
     unequipCosmeticTransaction(slot, setStorageState);
 
+  // P1-09 : renommage du chasseur, même schéma transactionnel que la boutique.
+  const handleRenameHunter = (name: string) => renameHunterTransaction(name, setStorageState);
+
   const handleClaimQuest = async (questId: string) => {
     return await claimQuestTransaction(questId, setStorageState);
   };
@@ -483,6 +489,22 @@ export default function App() {
     t => t.completed && isoToLocalDateKey(t.completedAt) === today
   ).length;
 
+  // P1-09 : mêmes données pour la colonne du tableau de bord (>= 1280 px) et le profil ouvert depuis toutes les vues.
+  const hunterProfileProps: ComponentProps<typeof HunterProfilePanel> = {
+    levelInfo,
+    hunterRank,
+    badgesCount: badges.length,
+    completedHabitsToday,
+    totalHabitsToday: habits.length,
+    completedTasksToday,
+    playerName: getHunterName(storage),
+    auraShards,
+    auraHistory,
+    equipped: buildEquippedProfileView(storage),
+    onOpenShop: () => { setShowProfileModal(false); setCurrentView('shop'); },
+    onRename: handleRenameHunter,
+  };
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-background min-h-screen text-foreground transition-colors duration-500 font-sans">
@@ -491,6 +513,7 @@ export default function App() {
         currentView={currentView}
         onNavigate={setCurrentView}
         onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenProfile={() => setShowProfileModal(true)}
       />
 
       {/* P0-05 : état des données (mode lecture seule, quarantaine) */}
@@ -501,21 +524,10 @@ export default function App() {
         currentView={currentView}
         onNavigate={setCurrentView}
         onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenProfile={() => setShowProfileModal(true)}
         rightPanelSlot={
           currentView === 'dashboard' ? (
-            <HunterProfilePanel
-              levelInfo={levelInfo}
-              hunterRank={hunterRank}
-              badgesCount={badges.length}
-              completedHabitsToday={completedHabitsToday}
-              totalHabitsToday={habits.length}
-              completedTasksToday={completedTasksToday}
-              playerName="Chasseur"
-              auraShards={auraShards}
-              auraHistory={auraHistory}
-              equipped={buildEquippedProfileView(storage)}
-              onOpenShop={() => setCurrentView('shop')}
-            />
+            <HunterProfilePanel {...hunterProfileProps} />
           ) : undefined
         }
       >
@@ -662,6 +674,16 @@ export default function App() {
 
       {/* Notifications système (erreurs de mutation, réclamations) — montage unique */}
       <Toaster theme="dark" position="top-center" richColors closeButton />
+
+      {/* P1-09 : profil du chasseur accessible depuis toutes les vues, mobile compris */}
+      <SystemModal
+        open={showProfileModal}
+        onOpenChange={setShowProfileModal}
+        title="Profil du chasseur"
+        variant="cyan"
+      >
+        <HunterProfilePanel {...hunterProfileProps} className="max-w-none p-0" />
+      </SystemModal>
 
       {/* Notification de badge débloqué */}
       {newBadge && (

@@ -86,6 +86,15 @@ const RULES: StorageErrorRule[] = [
     matches: hasCode('EQUIP_UNKNOWN'),
     description: { title: 'Équipement impossible', message: "Cet objet ou cet emplacement n'existe pas. Rien n'a changé.", severity: 'error' },
   },
+  // Profil du chasseur (P1-09)
+  {
+    matches: hasCode('PROFILE_NAME_EMPTY'),
+    description: { title: 'Nom vide', message: 'Choisis un nom d\'au moins un caractère. Ton nom actuel est conservé.', severity: 'warning' },
+  },
+  {
+    matches: hasCode('PROFILE_NAME_TOO_LONG'),
+    description: { title: 'Nom trop long', message: 'Ton nom de chasseur doit tenir en 24 caractères. Ton nom actuel est conservé.', severity: 'warning' },
+  },
   {
     matches: hasCode('QUEST_MAIN_LIMIT_REACHED'),
     description: { title: 'Trop de quêtes principales', message: 'Tu as déjà 2 quêtes principales en cours. Termine-en une avant d\'en accepter une nouvelle.', severity: 'warning' },
