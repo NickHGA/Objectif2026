@@ -83,6 +83,31 @@ export interface Quest {
   rolloverCount: number;              // Nombre entier de passages de minuit en cours d'activité
   carriedFromQuestId?: string;        // Traçabilité en cas de report
   timezone: string;                   // Fuseau IANA au moment de l'acceptation
+
+  // Quêtes légendaires (P1-08f) : une par palier de rang atteint, type 'main', hors limite A4
+  legendaryTier?: LegendaryTier;      // Palier du chasseur qui a débloqué la quête
+  deferredUntilLocalDate?: string;    // « Plus tard » : masquée tant que le jour local est antérieur à cette date "YYYY-MM-DD"
+  deferrals?: string[];               // Horodatages ISO de chaque « Plus tard » (trace conservée)
+}
+
+/** Paliers légendaires (P1-08f) : rangs du chasseur C, B, A, S, LEGEND. */
+export type LegendaryTier = 'C' | 'B' | 'A' | 'S' | 'LEGEND';
+
+// === DIFFICULTÉ ADAPTATIVE (P2-01) ===
+export interface QuestDifficultyChange {
+  atUtc: string;
+  localDate: string;                  // Jour local du changement "YYYY-MM-DD"
+  from: QuestRank | null;             // null : niveau initial (rang du chasseur plafonné à B)
+  to: QuestRank;
+  resolved: number;                   // Quêtes résolues sur la fenêtre d'évaluation
+  successRate: number | null;         // 0-100, null pour le niveau initial
+}
+
+export interface QuestDifficultyState {
+  level: QuestRank;
+  /** Jour local du dernier changement par évaluation (le niveau initial n'en est pas un). */
+  lastChangeLocalDate?: string;
+  history: QuestDifficultyChange[];
 }
 
 // === 5. REGISTRE GLOBAL D'ALLOCATION EXCLUSIVE ===

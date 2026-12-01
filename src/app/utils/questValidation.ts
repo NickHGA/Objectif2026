@@ -203,6 +203,14 @@ export function validateQuestInvariants(
     errors.push(`Rang de quête invalide : "${quest.rank}"`);
   }
 
+  // P1-08f : champs des quêtes légendaires (optionnels, absents des données antérieures)
+  if (quest.legendaryTier !== undefined && !['C', 'B', 'A', 'S', 'LEGEND'].includes(quest.legendaryTier)) {
+    errors.push(`Palier légendaire invalide : "${quest.legendaryTier}"`);
+  }
+  if (quest.deferredUntilLocalDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(quest.deferredUntilLocalDate)) {
+    errors.push('deferredUntilLocalDate invalide (format attendu "YYYY-MM-DD")');
+  }
+
   if (!['proposed', 'active', 'ready_to_claim', 'claimed', 'expired', 'declined'].includes(quest.status)) {
     errors.push(`Statut de quête invalide : "${quest.status}"`);
   }

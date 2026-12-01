@@ -2,6 +2,10 @@ import type { StorageVersioned } from '../storage/types';
 import type { Quest, QuestCriterion, QuestRank, QuestStatus, QuestType } from '../types/quests';
 import { getQuestAllocatedNativeXp, calculateQuestBonusXp } from './questClaimEngine';
 import { getUnreachableCriteria, MAX_ACTIVE_MAIN_QUESTS } from './questLifecycle';
+import { isLegendaryDeferred } from './legendaryQuests';
+import { getCosmeticItem } from '../config/assets';
+import { toLocalDateKey } from './dateUtils';
+import type { LegendaryTier } from '../types/quests';
 
 /**
  * Modèle d'affichage du Quest Board (mission P1-05). Fonction pure : tout ce que l'écran montre
@@ -33,6 +37,12 @@ export interface QuestCardView {
   announcedXp: number;
   auraShards: number;
   cosmeticsCount: number;
+  /** Noms des objets promis (catalogue), pour les récompenses exclusives. */
+  cosmeticNames: string[];
+  /** P1-08f : palier de la quête légendaire. */
+  legendaryTier?: LegendaryTier;
+  /** P1-08f : nombre de « Plus tard » déjà utilisés. */
+  deferralsCount: number;
   /** XP natif déjà alloué à la quête par tes actions. */
   allocatedNativeXp: number;
   /** Bonus restant à recevoir à la réclamation : max(0, annoncé - alloué). */
@@ -51,6 +61,8 @@ export interface QuestCardView {
 export interface QuestBoardModel {
   dailyProposals: QuestCardView[];
   mainProposals: QuestCardView[];
+  /** P1-08f : légendaires proposées (celles reportées à plus tard sont masquées). */
+  legendaryProposals: QuestCardView[];
   active: QuestCardView[];
   readyToClaim: QuestCardView[];
   history: QuestCardView[];
@@ -111,6 +123,7 @@ function closedAt(q: Quest): string | undefined {
 
 function isLiveProposal(q: Quest, now: number): boolean {
   if (q.status !== 'proposed') return false;
+  if (q.legendaryTier) return !isLegendaryDeferred(q, toLocalDateKey(new Date(now)));
   if (!q.proposalExpiresAtUtc) return true;
   const exp = Date.parse(q.proposalExpiresAtUtc);
   return isNaN(exp) || now < exp;
@@ -137,7 +150,7 @@ function toCard(storage: StorageVersioned, q: Quest, now: number, archived: bool
     title: q.title,
     description: q.description,
     type: q.type,
-    typeLabel: q.type === 'daily' ? 'Quotidienne' : 'Principale',
+    typeLabel: q.legendaryTier ? 'Légendaire' : q.type === 'daily' ? 'Quotidienne' : 'Principale',
     rank: q.rank,
     status: q.status,
     statusLabel: STATUS_LABELS[q.status] ?? q.status,
@@ -146,6 +159,9 @@ function toCard(storage: StorageVersioned, q: Quest, now: number, archived: bool
     announcedXp: q.reward?.totalAnnouncedXp ?? 0,
     auraShards: q.reward?.auraShards ?? 0,
     cosmeticsCount: q.reward?.cosmeticRewardIds?.length ?? 0,
+    cosmeticNames: (q.reward?.cosmeticRewardIds || []).map(id => getCosmeticItem(id)?.name).filter((n): n is string => !!n),
+    legendaryTier: q.legendaryTier,
+    deferralsCount: Array.isArray(q.deferrals) ? q.deferrals.length : 0,
     allocatedNativeXp,
     remainingBonusXp: q.status === 'claimed' ? 0 : calculateQuestBonusXp(q, allocatedNativeXp),
     rolloverCount: q.rolloverCount || 0,
@@ -164,7 +180,7 @@ function toCard(storage: StorageVersioned, q: Quest, now: number, archived: bool
       const exp = Date.parse(q.proposalExpiresAtUtc);
       if (!isNaN(exp)) card.expiresInMs = Math.max(0, exp - now);
     }
-    if (q.type === 'main' && activeMainCount >= MAX_ACTIVE_MAIN_QUESTS) {
+    if (q.type === 'main' && !q.legendaryTier && activeMainCount >= MAX_ACTIVE_MAIN_QUESTS) {
       card.acceptBlockedReason = `Tu as déjà ${MAX_ACTIVE_MAIN_QUESTS} quêtes principales en cours.`;
     } else if (unreachableIds.size > 0) {
       card.acceptBlockedReason = 'La cible de cette quête a été supprimée.';
@@ -183,13 +199,14 @@ export function buildQuestBoardModel(storage: StorageVersioned, nowUtc: string =
   const now = Date.parse(nowUtc);
   const quests = (storage?.quests || []).filter(Boolean);
   const archived = (storage?.archivedQuests || []).filter(Boolean);
-  const activeMainCount = quests.filter(q => q.type === 'main' && (q.status === 'active' || q.status === 'ready_to_claim')).length;
+  const activeMainCount = quests.filter(q => q.type === 'main' && !q.legendaryTier && (q.status === 'active' || q.status === 'ready_to_claim')).length;
   const card = (q: Quest, isArchived = false) => toCard(storage, q, now, isArchived, activeMainCount);
 
   const live = quests.filter(q => isLiveProposal(q, now));
   return {
     dailyProposals: live.filter(q => q.type === 'daily').map(q => card(q)),
-    mainProposals: live.filter(q => q.type === 'main').map(q => card(q)),
+    mainProposals: live.filter(q => q.type === 'main' && !q.legendaryTier).map(q => card(q)),
+    legendaryProposals: live.filter(q => !!q.legendaryTier).map(q => card(q)),
     active: quests.filter(q => q.status === 'active').map(q => card(q)),
     readyToClaim: quests.filter(q => q.status === 'ready_to_claim').map(q => card(q)),
     history: [

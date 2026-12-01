@@ -4,6 +4,8 @@ import { toLocalDateKey, isoToLocalDateKey, addDaysToDateKey } from './dateUtils
 import { calculateExpectedNativeXp, validateQuestCalibration, validateQuestInvariants } from './questValidation';
 import { MAX_ACTIVE_MAIN_QUESTS } from './questLifecycle';
 import { processQuestCalendar, type QuestCalendarReport } from './questCalendar';
+import { applyQuestDifficulty, getCurrentDifficulty, DIFFICULTY_LEVELS, type DifficultyUpdate } from './questDifficulty';
+import { generateLegendaryProposals } from './legendaryQuests';
 
 /**
  * Générateur déterministe de propositions de quêtes (mission P1-04).
@@ -19,6 +21,10 @@ import { processQuestCalendar, type QuestCalendarReport } from './questCalendar'
  * - A7 : Éclats d'Aura par rang : E 5, D 10, C 20, B 40 ;
  * - A3 / A3-b : une proposition refusée n'est pas reproposée dans le même cycle (jour local pour les
  *   quotidiennes, semaine ISO locale pour les principales), et peut l'être au cycle suivant.
+ * - P2-01 : le niveau de difficulté (E à B, utils/questDifficulty.ts) fixe le rang ET l'effort des
+ *   nouvelles propositions : quotidiennes groupées « N habitudes » / « N tâches » (N = 1 à 4) et
+ *   principales de 2 à 5 progressions. Le rang d'une proposition reflète l'effort réellement demandé.
+ * - P1-08f : quêtes légendaires (utils/legendaryQuests.ts), une par palier de rang atteint.
  */
 
 export const DAILY_PROPOSALS_PER_DAY = 2;
@@ -33,8 +39,24 @@ export const AURA_SHARDS_BY_RANK: Record<QuestRank, number> = { E: 5, D: 10, C: 
  */
 export const BONUS_XP_BY_RANK: Record<QuestRank, number> = { E: 10, D: 20, C: 40, B: 80 };
 
-const MAIN_TARGET_ADVANCES = 3;
 const RECENT_DAYS = 14;
+
+/** P2-01 : occurrences demandées par niveau (quotidiennes groupées). */
+export const DAILY_COUNT_BY_LEVEL: Record<QuestRank, number> = { E: 1, D: 2, C: 3, B: 4 };
+/** P2-01 : progressions demandées par une quête principale, par niveau (D = 3, valeur historique). */
+export const MAIN_ADVANCES_BY_LEVEL: Record<QuestRank, number> = { E: 2, D: 3, C: 4, B: 5 };
+
+/** Rang reflétant l'effort réel d'une quotidienne groupée de `count` occurrences. */
+function rankForDailyCount(count: number): QuestRank {
+  return DIFFICULTY_LEVELS[Math.max(0, Math.min(count, DIFFICULTY_LEVELS.length) - 1)];
+}
+
+/** Rang reflétant l'effort réel d'une principale de `advances` progressions. */
+function rankForMainAdvances(advances: number): QuestRank {
+  let rank: QuestRank = 'E';
+  for (const level of DIFFICULTY_LEVELS) if (advances >= MAIN_ADVANCES_BY_LEVEL[level]) rank = level;
+  return rank;
+}
 
 // ==========================================
 // 1. CALENDRIER : SEMAINE ISO ET MINUIT LOCAL
@@ -98,6 +120,7 @@ function hashString(s: string): string {
 
 function isLiveProposal(q: Quest, now: number): boolean {
   if (q.status !== 'proposed') return false;
+  if (q.legendaryTier) return true; // P1-08f : une légendaire proposée reste en cours, même reportée
   if (!q.proposalExpiresAtUtc) return true;
   const exp = Date.parse(q.proposalExpiresAtUtc);
   return isNaN(exp) || now < exp;
@@ -118,9 +141,50 @@ interface Candidate {
   sortKey: string;
 }
 
-function dailyCandidates(storage: StorageVersioned, todayLocal: string): Candidate[] {
+function dailyCandidates(storage: StorageVersioned, todayLocal: string, level: QuestRank): Candidate[] {
   const out: Candidate[] = [];
   const recentFrom = addDaysToDateKey(todayLocal, -RECENT_DAYS);
+
+  // P2-01 : au-dessus du niveau E, quotidiennes groupées (N occurrences distinctes), prioritaires.
+  const wanted = DAILY_COUNT_BY_LEVEL[level];
+  if (wanted >= 2) {
+    const habitsLeft = (storage.habits || []).filter(h => h?.id && !(storage.habitLogs || []).some(
+      l => l.habitId === h.id && l.date === todayLocal && l.completed
+    )).length;
+    const habitCount = Math.min(wanted, habitsLeft);
+    if (habitCount >= 2) {
+      out.push({
+        type: 'daily',
+        title: `Discipline : ${habitCount} habitudes`,
+        description: `Valide ${habitCount} habitudes (une validation par habitude et par jour).`,
+        rank: rankForDailyCount(habitCount),
+        criterion: {
+          category: 'xp_funded', actionType: 'complete_habit',
+          constraints: {}, targetCount: habitCount, unitLabel: 'validation',
+        },
+        score: 100,
+        diversityKey: 'group:habits',
+        sortKey: 'group:habits',
+      });
+    }
+    const openTasks = (storage.tasks || []).filter(t => t?.id && !t.completed).length;
+    const taskCount = Math.min(wanted, openTasks);
+    if (taskCount >= 2) {
+      out.push({
+        type: 'daily',
+        title: `Contrats en série : ${taskCount} tâches`,
+        description: `Accomplis ${taskCount} tâches.`,
+        rank: rankForDailyCount(taskCount),
+        criterion: {
+          category: 'xp_funded', actionType: 'complete_task',
+          constraints: {}, targetCount: taskCount, unitLabel: 'tâche',
+        },
+        score: 100,
+        diversityKey: 'group:tasks',
+        sortKey: 'group:tasks',
+      });
+    }
+  }
 
   for (const habit of storage.habits || []) {
     if (!habit?.id) continue;
@@ -208,19 +272,19 @@ function dailyCandidates(storage: StorageVersioned, todayLocal: string): Candida
   return out;
 }
 
-function mainCandidates(storage: StorageVersioned): Candidate[] {
+function mainCandidates(storage: StorageVersioned, level: QuestRank): Candidate[] {
   const out: Candidate[] = [];
   for (const project of storage.projects || []) {
     if (!project?.id || project.status !== 'active') continue;
     const progression = typeof project.progression === 'number' ? project.progression : 0;
     const remaining = Math.floor(100 - progression);
     if (remaining < 1) continue; // projet terminé : aucune progression possible
-    const target = Math.min(MAIN_TARGET_ADVANCES, remaining);
+    const target = Math.min(MAIN_ADVANCES_BY_LEVEL[level], remaining);
     out.push({
       type: 'main',
       title: `Expédition : ${project.name}`,
       description: `Fais progresser le projet « ${project.name} » ${target} fois.`,
-      rank: 'D',
+      rank: rankForMainAdvances(target),
       criterion: {
         category: 'action_only', actionType: 'advance_project',
         constraints: { targetEntityId: project.id, domain: project.domain },
@@ -286,6 +350,7 @@ export function generateProposals(
   const weekKey = isoWeekKey(todayLocal);
   const all = [...(storage.quests || []), ...(storage.archivedQuests || [])].filter(Boolean);
   const existingIds = new Set(all.map(q => q.id));
+  const level = getCurrentDifficulty(storage);
 
   // Empreintes interdites : quêtes en cours (proposition encore valable, active, à réclamer)
   // et refus du cycle courant (jour local / semaine ISO locale)
@@ -319,7 +384,7 @@ export function generateProposals(
   // Quotidiennes : une génération par jour local
   const dailyAlreadyGenerated = all.some(q => q.type === 'daily' && q.generationCycleKey === todayLocal);
   if (!dailyAlreadyGenerated || options.ignoreCycleMarker) {
-    const ranked = dailyCandidates(storage, todayLocal)
+    const ranked = dailyCandidates(storage, todayLocal, level)
       .sort((a, b) => b.score - a.score || a.sortKey.localeCompare(b.sortKey));
     const usedDiversity = new Set<string>();
     let count = 0;
@@ -328,7 +393,7 @@ export function generateProposals(
       for (const c of ranked) {
         if (count >= DAILY_PROPOSALS_PER_DAY) break;
         if (pass && usedDiversity.has(c.diversityKey)) continue;
-        if (proposals.some(p => p.criteria[0].constraints?.targetEntityId === c.criterion.constraints.targetEntityId
+        if (c.criterion.constraints.targetEntityId && proposals.some(p => p.criteria[0].constraints?.targetEntityId === c.criterion.constraints.targetEntityId
           && p.criteria[0].actionType === c.criterion.actionType)) continue;
         if (accept(c, todayLocal)) {
           usedDiversity.add(c.diversityKey);
@@ -340,7 +405,7 @@ export function generateProposals(
 
   // Principales : une par projet actif sans principale en cours, dans la limite de 2 actives
   const activeMain = (storage.quests || []).filter(
-    q => q && q.type === 'main' && (q.status === 'active' || q.status === 'ready_to_claim')
+    q => q && q.type === 'main' && !q.legendaryTier && (q.status === 'active' || q.status === 'ready_to_claim')
   ).length;
   if (activeMain < MAX_ACTIVE_MAIN_QUESTS) {
     const projectsWithMainInProgress = new Set(
@@ -348,11 +413,14 @@ export function generateProposals(
         .filter(q => q && q.type === 'main' && (isLiveProposal(q, now) || q.status === 'active' || q.status === 'ready_to_claim'))
         .flatMap(q => q.criteria.map(c => c.constraints?.targetEntityId).filter(Boolean) as string[])
     );
-    for (const c of mainCandidates(storage).sort((a, b) => a.sortKey.localeCompare(b.sortKey))) {
+    for (const c of mainCandidates(storage, level).sort((a, b) => a.sortKey.localeCompare(b.sortKey))) {
       if (projectsWithMainInProgress.has(c.criterion.constraints.targetEntityId as string)) continue;
       accept(c, weekKey);
     }
   }
+
+  // P1-08f : légendaires des paliers atteints (hors cycle : chacune n'est créée qu'une fois)
+  proposals.push(...generateLegendaryProposals(storage, nowUtc, timeZone).filter(q => !existingIds.has(q.id)));
 
   return proposals;
 }
@@ -376,12 +444,14 @@ export function applyQuestGeneration(
 
 export interface QuestCycleReport {
   calendar: QuestCalendarReport;
+  difficulty: DifficultyUpdate;
   generated: Quest[];
   changes: number;
 }
 
 /**
- * Cycle complet, dans cet ordre : report / expiration / archivage (P1-02), puis génération (P1-04).
+ * Cycle complet, dans cet ordre : report / expiration / archivage (P1-02), difficulté (P2-01),
+ * puis génération (P1-04, légendaires P1-08f).
  * Expirer d'abord garantit que les propositions de la veille ne bloquent pas celles du jour.
  */
 export function runQuestCycle(
@@ -390,6 +460,9 @@ export function runQuestCycle(
   timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone
 ): QuestCycleReport {
   const calendar = processQuestCalendar(storage, nowUtc, timeZone);
+  // P2-01 : évaluation après les reports du jour et avant la génération
+  const difficulty = applyQuestDifficulty(storage, nowUtc, timeZone);
   const generated = applyQuestGeneration(storage, nowUtc, timeZone);
-  return { calendar, generated, changes: calendar.changes + generated.length };
+  const difficultyChanges = (difficulty.initialized ? 1 : 0) + (difficulty.changed ? 1 : 0);
+  return { calendar, difficulty, generated, changes: calendar.changes + difficultyChanges + generated.length };
 }

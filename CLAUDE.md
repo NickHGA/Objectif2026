@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (370 tests au 2026-12-01 après P2-02 et P2-05 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (390 tests au 2026-12-01 après P2-01 et P1-08f ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -32,6 +32,8 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Quotidienne acceptée et inachevée : reportée au jour suivant avec le même id, la même progression, la même récompense, les mêmes critères et l'historique des contributions. Aucune duplication.
 - Propositions quotidiennes non acceptées : expirent à minuit local, y compris au chargement suivant si l'app était fermée. Les quêtes principales n'expirent pas automatiquement.
 - Le traitement calendaire ne dépend jamais uniquement d'un timer frontend.
+- Difficulté adaptative (P2-01, validée le 2026-12-01) : `utils/questDifficulty.ts`, état `storage.questDifficulty` (champ optionnel du stockage V3, sans changement de version), évalué dans `runQuestCycle` après le calendrier et avant la génération. Niveaux E–B ; niveau initial = rang du chasseur plafonné à B ; fenêtre de 14 jours locaux, minimum 4 quêtes résolues ; ≥ 75 % → +1, 40–74,99 % → maintien, < 40 % → −1 ; au plus un changement tous les 7 jours calendaires, d'un niveau ; historique conservé. Succès = `ready_to_claim`/`claimed` (date `completedAtUtc`) ; échec = acceptée puis expirée, ou quotidienne toujours active après ≥ 3 reports (calcul seulement, aucun statut ni récompense modifié) ; propositions, refus et légendaires exclus. Le niveau fixe le rang ET l'effort des nouvelles propositions : quotidiennes groupées « N habitudes » / « N tâches » sans cible (E 1, D 2, C 3, B 4, bornées par ce qui reste), principales de 2 / 3 / 4 / 5 progressions ; le rang d'une proposition reflète l'effort réel. Une quête acceptée reste figée.
+- Quêtes légendaires (P1-08f, validées le 2026-12-01) : `utils/legendaryQuests.ts`. Une quête par palier atteint (C, B, A, S, LEGEND), id stable `quest-legendary-<palier>`, type `main` + `legendaryTier`, rang B, sans échéance ; débloquée par le rang réel (XPEvents), jamais achetée ; hors limite A4 (ni comptée, ni bloquée). « Plus tard » (`declineQuest`) : reste `proposed`, `deferredUntilLocalDate` = jour local + 7, `deferrals` trace chaque report ; la règle A3 (refus terminal) reste inchangée pour toutes les autres quêtes. Récompenses : objet légendaire du catalogue de son palier (C Claymore de l'Ombre, B Aura du Monarque, A Assassin des Ombres, S Souverain de l'Aura, LEGEND Cadre du Monarque Doré) + ÉA 100 / 200 / 300 / 400 / 500 + bonus XP 150 / 300 / 500 / 800 / 1 200 ; objectifs : C 20 habitudes + 5 tâches, B 40 + 10, A 60 + 15 + 5 progressions, S 80 + 20 + 10 journaux, LEGEND 100 + 30 + 20 journaux + 10 sessions.
 
 ### XP et récompenses
 - XP natif crédité immédiatement à l'action. XPEvents = source de vérité de l'XP.
@@ -66,7 +68,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Aucune pénalité d'inactivité.
 - Quêtes réclamées archivées à `claimedAtUtc` + 30 × 24 h UTC ; quêtes expirées et refusées archivées de même à `expiredAtUtc` / `declinedAtUtc` + 30 × 24 h (A8) ; archives conservées sans purge ; allocations historiques indépendantes de l'archivage.
 - Une quête `ready_to_claim` (quotidienne comprise) reste réclamable sans limite de temps (A9).
-- Génération (A4) : 2 propositions quotidiennes par jour ; 1 quête principale proposée par projet actif ; au plus 2 quêtes principales actives.
+- Génération (A4) : 2 propositions quotidiennes par jour ; 1 quête principale proposée par projet actif ; au plus 2 quêtes principales actives (légendaires hors limite, P1-08f).
 - Éclats d'Aura par rang de quête (A7) : E = 5, D = 10, C = 20, B = 40.
 - Bonus d'XP par rang (au-delà de l'XP natif attendu) : E + 10, D + 20, C + 40, B + 80 — validé le 2026-11-28 (`BONUS_XP_BY_RANK`, `utils/questGenerator.ts`).
 - Rangs du chasseur : E, D, C, B, A, S, LEGEND.
