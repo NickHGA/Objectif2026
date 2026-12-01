@@ -177,7 +177,7 @@ export function HabitManager({
             <div className="text-center py-12 text-muted-foreground">
               <Flame className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
               <p className="text-sm font-bold">Aucune habitude créée</p>
-              <p className="text-xs mt-1">Ajoutes-en une pour commencer à construire ton aura !</p>
+              <p className="text-xs mt-1">Ajoute-en une pour commencer à construire ton aura !</p>
             </div>
           ) : (
             habits.map(habit => {
