@@ -8,6 +8,7 @@ import {
   TrendingUp,
   Calendar,
   Settings,
+  UserRound,
   Sparkles,
   ScrollText,
   Store,
@@ -19,6 +20,8 @@ export interface DashboardSidebarProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   onOpenSettings: () => void;
+  /** Ouvre le profil du chasseur depuis toutes les vues (P1-09). */
+  onOpenProfile?: () => void;
   className?: string;
 }
 
@@ -84,6 +87,7 @@ export function DashboardSidebar({
   currentView,
   onNavigate,
   onOpenSettings,
+  onOpenProfile,
   className,
 }: DashboardSidebarProps) {
   return (
@@ -187,6 +191,27 @@ export function DashboardSidebar({
 
       {/* ── BAS : Paramètres & Version ── */}
       <div className="pt-4 border-t border-border/50 space-y-2">
+        {onOpenProfile && (
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className={cn(
+              'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150',
+              'text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+            )}
+          >
+            <div className="p-1.5 rounded-lg bg-muted/60 text-muted-foreground shrink-0">
+              <UserRound className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold truncate leading-tight">Profil du chasseur</div>
+              <div className="text-[10px] text-muted-foreground truncate leading-tight font-inter">
+                Statut & Équipement
+              </div>
+            </div>
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenSettings}

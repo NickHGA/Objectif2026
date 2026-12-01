@@ -7,6 +7,7 @@ export interface DashboardLayoutProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   onOpenSettings: () => void;
+  onOpenProfile?: () => void;
   children: React.ReactNode;
   rightPanelSlot?: React.ReactNode;
   className?: string;
@@ -16,6 +17,7 @@ export function DashboardLayout({
   currentView,
   onNavigate,
   onOpenSettings,
+  onOpenProfile,
   children,
   rightPanelSlot,
   className,
@@ -27,6 +29,7 @@ export function DashboardLayout({
         currentView={currentView}
         onNavigate={onNavigate}
         onOpenSettings={onOpenSettings}
+        onOpenProfile={onOpenProfile}
       />
 
       {/* ── 2. CONTENEUR CENTRAL & COLONNE DROITE ── */}

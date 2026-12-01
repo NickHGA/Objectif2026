@@ -17,6 +17,8 @@ export interface AppSettings {
   notifications: boolean;
   notificationTime: string | null;
   showOnboarding?: boolean;
+  /** Nom du chasseur (P1-09), optionnel : absent ou invalide -> « Chasseur ». Voir utils/hunterProfile.ts. */
+  playerName?: string;
 }
 
 /**
