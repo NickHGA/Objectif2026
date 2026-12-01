@@ -10,6 +10,23 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // Seul le chunk CosmeticViewer (three, ~910 kB) dépasse 500 kB ; il n'est chargé qu'à l'ouverture d'un aperçu 3D.
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        // P3-01 : bibliothèques stables dans des fichiers séparés, conservés en cache d'un déploiement à l'autre.
+        // three reste dans le chunk CosmeticViewer, chargé à la demande (P1-08c).
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
+          if (/[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'vendor-motion';
+          if (/[\\/]node_modules[\\/]@radix-ui[\\/]/.test(id)) return 'vendor-radix';
+          return undefined;
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       // Alias @ to the src directory

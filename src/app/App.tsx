@@ -1,4 +1,4 @@
-import { useState, useEffect, type ComponentProps } from 'react';
+import { useState, useEffect, lazy, Suspense, type ComponentProps } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
   Domain,
@@ -23,12 +23,6 @@ import { Dashboard } from './components/Dashboard';
 import { HabitManager } from './components/HabitManager';
 import { TaskManager } from './components/TaskManager';
 import { ProjectManager } from './components/ProjectManager';
-import { Statistics } from './components/Statistics';
-import { CalendarView } from './components/CalendarView';
-import { DailyNoteModal } from './components/DailyNoteModal';
-import { SettingsModal } from './components/SettingsModal';
-import { GoalModal } from './components/GoalModal';
-import { DayDetailModal } from './components/DayDetailModal';
 import { BadgeNotification } from './components/BadgeNotification';
 import { getTodayDate, addDaysToDateKey, isoToLocalDateKey } from './utils/dateUtils';
 import { checkNewBadges } from './utils/badgeUtils';
@@ -43,7 +37,6 @@ import { notifyAllocationWarning, notifySealedQuestsUnchanged } from './utils/st
 import { findQuestsTargetingEntity, acceptQuestTransaction, declineQuestTransaction } from './utils/questLifecycle';
 import { QuestBoard } from './components/QuestBoard';
 import { FocusSessionPanel } from './components/FocusSessionPanel';
-import { CosmeticShop } from './components/CosmeticShop';
 import { buildEquippedProfileView } from './utils/shopModel';
 import { getHunterName, renameHunterTransaction } from './utils/hunterProfile';
 import { SystemModal } from './components/system/SystemModal';
@@ -60,6 +53,16 @@ import {
   applyCompleteSession,
   claimQuestTransaction,
 } from './utils/questContributionEngine';
+
+
+// P3-01 : vues secondaires et modales chargées à la demande (bundle initial allégé).
+const Statistics = lazy(() => import('./components/Statistics').then(m => ({ default: m.Statistics })));
+const CalendarView = lazy(() => import('./components/CalendarView').then(m => ({ default: m.CalendarView })));
+const DailyNoteModal = lazy(() => import('./components/DailyNoteModal').then(m => ({ default: m.DailyNoteModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then(m => ({ default: m.SettingsModal })));
+const GoalModal = lazy(() => import('./components/GoalModal').then(m => ({ default: m.GoalModal })));
+const DayDetailModal = lazy(() => import('./components/DayDetailModal').then(m => ({ default: m.DayDetailModal })));
+const CosmeticShop = lazy(() => import('./components/CosmeticShop').then(m => ({ default: m.CosmeticShop })));
 
 export default function App() {
   const [storage, setStorage, setStorageState, loadReport] = useLocalStorage();
@@ -532,6 +535,7 @@ export default function App() {
         }
       >
         {/* Vues de l'application */}
+        <Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground" role="status">Chargement…</div>}>
         {currentView === 'dashboard' && (
           <div className="space-y-6">
           <FocusSessionPanel onComplete={handleCompleteSession} />
@@ -624,9 +628,11 @@ export default function App() {
             onSelectDate={handleSelectDate}
           />
         )}
+        </Suspense>
       </DashboardLayout>
 
       {/* Modales */}
+      <Suspense fallback={null}>
       {showJournalModal && (
         <DailyNoteModal
           existingNote={
@@ -673,6 +679,7 @@ export default function App() {
           onSaveNote={(date, mood, note) => handleSaveJournal(mood, note, date)}
         />
       )}
+      </Suspense>
 
       {/* Notifications système (erreurs de mutation, réclamations) — montage unique */}
       <Toaster theme="dark" position="top-center" richColors closeButton />
