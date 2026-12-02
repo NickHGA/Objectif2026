@@ -206,10 +206,12 @@ test('F-01 #1 Scénario joueur complet sur 40 jours simulés, invariants vérifi
   let checks = 0;
   const check = where => { const s = disk(); assertHealthy(s, where); watchXp(s, where); checks++; return s; };
 
-  // Stockage vierge V3 : aucun exemple (createInitialStorage contient encore des données de démonstration, cf. rapport)
+  // Premier lancement réel : aucun stockage -> stockage initial vide (P2-05 point 8)
   setClock(localAt(START, 7, 30));
-  store.set(STORAGE_KEY, JSON.stringify(migrateV2ToV3(createInitialStorageV2(), nowIso())));
-  check('J0 stockage vierge');
+  recoverOrGetInitialStorage();
+  assert.equal(getLastLoadReport().status, 'initialized');
+  const blank = check('J0 stockage vierge');
+  for (const key of ['habits', 'tasks', 'projects', 'goals', 'xpEvents', 'badges', 'quests']) assert.deepEqual(blank[key], [], `${key} non vide au premier lancement`);
 
   await player.addHabit('h-sport', 'Sport', 'sport');
   await player.addHabit('h-code', 'Code', 'tech');
@@ -364,7 +366,7 @@ test('F-01 #1 Scénario joueur complet sur 40 jours simulés, invariants vérifi
     legendairesReclamees: all.filter(q => q.legendaryTier && q.status === 'claimed').map(q => q.legendaryTier),
     achats: seen.purchased, equipes: Object.values(end.cosmeticsInventory.equipped),
     solde: end.cosmeticsInventory.auraShards, xp: end.xpEvents.reduce((n, e) => n + e.value, 0),
-    rang: getPlayerRank(end), niveauQuetes: end.questDifficulty?.level, echecsAllocation: allocationErrors.length,
+    rang: getPlayerRank(end), badges: end.badges.map(b => b.type), niveauQuetes: end.questDifficulty?.level, echecsAllocation: allocationErrors.length,
   };
   console.log('[F-01 #1]', JSON.stringify(summary));
   console.log('[F-01 #1 relevé]', journalLog.join(' | '));
@@ -372,6 +374,15 @@ test('F-01 #1 Scénario joueur complet sur 40 jours simulés, invariants vérifi
   assert.ok(summary.reclamees > 0 && summary.principalesReclamees > 0, 'aucune quête principale réclamée');
   assert.ok((end.auraLedger || []).some(e => e.type === 'quest_reward'), 'aucun ÉA gagné');
   assert.ok(summary.achats.length > 0, 'aucun achat');
+  // ÉA gagnés = somme des récompenses des quêtes réclamées, chacune une fois ; dépenses = prix des achats
+  const claimedQuests = all.filter(q => q.status === 'claimed');
+  const earned = end.auraLedger.filter(e => e.type === 'quest_reward').reduce((n, e) => n + e.amount, 0);
+  assert.equal(earned, claimedQuests.reduce((n, q) => n + (q.reward.auraShards || 0), 0), 'ÉA gagnés ≠ récompenses réclamées');
+  const spent = -end.auraLedger.filter(e => e.type === 'shop_purchase').reduce((n, e) => n + e.amount, 0);
+  assert.equal(spent, summary.achats.reduce((n, id) => n + getCosmeticPrice(COSMETIC_CATALOG[id]), 0));
+  assert.equal(end.cosmeticsInventory.auraShards, earned - spent);
+  // Badges obtenus en jouant (P2-04)
+  assert.ok(end.badges.length >= 1, 'aucun badge obtenu en 40 jours');
   assert.ok(summary.equipes.length > 0, 'aucun objet équipé');
   assert.deepEqual(allocationErrors, [], 'allocations en échec pendant le scénario (R9)');
   // Seules erreurs attendues : les doubles réclamations tentées volontairement ci-dessus

@@ -1,7 +1,7 @@
 # F-01 — Campagne de validation finale (volet automatisé)
 
 Date : 2026-12-02. Base : `main` @ 21f0757. Runner : `test_f01_campaign.mjs` (inclus dans `npm test`).
-Aucune fonctionnalité ajoutée, aucun fichier de `src/` modifié.
+Aucune fonctionnalité ajoutée. Seule modification de `src/` : P2-05 points 6 et 8 (prérequis de F-01), voir plus bas.
 
 Méthode : l'application est pilotée par ses vrais chemins (transactions `executeStorageMutation`,
 relecture disque, Web Locks simulés, `localStorage` simulé avec quota pilotable). Les actions du joueur
@@ -13,7 +13,7 @@ Europe/Paris forcé : les jours locaux et minuits sont ceux d'un joueur en Franc
 
 | # | Scénario | Résultat réel |
 |---|----------|---------------|
-| 1 | Joueur complet, stockage vierge, 40 jours (2026-03-16 → 04-24, passage à l'heure d'été le 29/03) : habitudes, tâches, projet ; propositions ; accepter, refuser ; progresser ; report d'une quotidienne ; expiration ; réclamer ; ÉA ; acheter ; équiper ; archivage à J+30 ; invariants après chaque écriture | **Vert.** 206 vérifications d'invariants (stockage, registre ÉA, inventaire, solde = registre ≥ 0, XPEvents jamais modifiés). 72 acceptées, 13 refusées, 5 reports (même id, même récompense, `rolloverCount` +1), 3 expirations à minuit local, 71 réclamations dont 6 principales et la légendaire C, double réclamation refusée (`QUEST_ALREADY_CLAIMED`), 13 achats et équipements, archivage complet 31 j après la fin, 0 échec d'allocation (R9), aucune erreur console inattendue. Fin : 7 180 XP, rang B, difficulté B, solde 70 ÉA |
+| 1 | Joueur complet, premier lancement réel (stockage vide), 40 jours (2026-03-16 → 04-24, passage à l'heure d'été le 29/03) : habitudes, tâches, projet ; propositions ; accepter, refuser ; progresser ; report d'une quotidienne ; expiration ; réclamer ; ÉA ; acheter ; équiper ; archivage à J+30 ; invariants après chaque écriture | **Vert.** 206 vérifications d'invariants (stockage, registre ÉA, inventaire, solde = registre ≥ 0, XPEvents jamais modifiés). 72 acceptées, 13 refusées, 5 reports (même id, même récompense, `rolloverCount` +1), 3 expirations à minuit local, 71 réclamations dont 6 principales et la légendaire C, double réclamation refusée (`QUEST_ALREADY_CLAIMED`), 13 achats et équipements, archivage complet 31 j après la fin, 0 échec d'allocation (R9), aucune erreur console inattendue. ÉA gagnés = somme des récompenses réclamées, dépenses = prix des achats, 9 badges obtenus en jouant. Fin : 7 180 XP, rang B, difficulté B, solde 70 ÉA |
 | 2a | Migration V1 (clé `objectif2026`, reconstitué) → V3 au chargement | **Vert.** Compteurs identiques (habitudes, logs, journal, badges, objectifs, XPEvents), dump V1 intact, sauvegarde écrite, cycle et action ensuite |
 | 2b | Migration V2 → V3 au chargement | **Vert.** Compteurs identiques (dont tâches, projets, sessions), XPEvents identiques à l'octet, données utilisables |
 | 2c | V3 antérieur à P1-07 (sans registre ÉA ni difficulté) → courant | **Vert.** Compteurs identiques, solde conservé par l'écriture d'ouverture, difficulté initialisée à la première écriture |
@@ -23,12 +23,30 @@ Europe/Paris forcé : les jours locaux et minuits sont ceux d'un joueur en Franc
 | 3d | DST (29/03 et 25/10/2026) | **Vert.** Minuit local exact (23 h et 25 h), rien ne bouge à 23:59, report et expiration à 00:01, habitude datée du nouveau jour |
 | 3e | Décochage après réclamation | **Vert.** Quête réclamée et allocations identiques à l'octet, XP et ÉA inchangés, recochage sans crédit |
 | 3f | Catalogue modifié (objet possédé et équipé retiré) | **Vert.** Chargement normal, profil affiche « Par défaut », achat/équipement d'un autre objet possible, objet inconnu refusé (`SHOP_UNKNOWN_ITEM`, `EQUIP_UNKNOWN_ITEM`) |
-| 4 | Manuel : Chrome, Firefox, Safari iOS, Chrome Android ; 360 / 768 / 1440 px ; console | **À fournir** (volet Antigravity) |
-| 5 | Non-régression : `npm test`, `tsc --noEmit`, `vite build` | **Vert.** `npm test` 420/420 (410 + 10 F-01), `tsc --noEmit` sans erreur, `vite build` réussi |
+| 4a | Edge 158 (Chromium) headless, build de production (`vite preview`), nouveau joueur ; 10 vues × 360 / 768 / 1440 px ; console ; débordement horizontal (`scripts/f01-browser-check.mjs`) | **Rouge, 3 défauts ouverts** (F01-C1 à C3 ci-dessous). Toutes les vues sont atteintes aux 3 largeurs ; `lang="fr"` ; aucune erreur JS. Débordement sur l'Accueil seulement (F01-C1). Captures : `docs/f01/accueil-{360,768,1440}.png` |
+| 4b | Firefox, Safari iOS, Chrome Android ; appareils réels | **Non couvert** : aucun de ces navigateurs sur la machine de test ; reste à faire à la main |
+| 5 | Non-régression : `npm test`, `tsc --noEmit`, `vite build` | **Vert.** `npm test` 421/421 (410 + 10 F-01 + 1 P2-05), `tsc --noEmit` sans erreur, `vite build` réussi |
+
+## Défauts trouvés — missions correctives ouvertes (non corrigées)
+
+| Id | Défaut | Preuve | Correction proposée |
+|----|--------|--------|---------------------|
+| F01-C1 | Accueil : la rangée « 0 XP · Historique · Paramètres » (`Dashboard.tsx:296`) ne passe pas à la ligne. À 360 px elle dépasse de 25 px (le navigateur mobile dézoome, la barre du bas s'étire) ; à 768 px elle dépasse de 86 px (défilement horizontal réel, `scrollWidth` 854). Contraire au critère J5 « 360 px sans scroll horizontal » | `scripts/f01-browser-check.mjs`, captures `docs/f01/` | `flex-wrap` sur la rangée (ou libellés masqués sous `sm`) puis relancer la vérification |
+| F01-C2 | Barre latérale (bureau, `DashboardSidebar.tsx:50`) et carte de l'Accueil (`Dashboard.tsx:369`) appellent encore les habitudes « Quêtes du Jour », alors que la barre mobile dit « Habitudes ». Point relevé pour P2-05 dans la roadmap | capture 1440 px de la vue Habitudes | Renommer en « Habitudes » |
+| F01-C3 | Avertissement console à chaque ouverture du Profil : `Missing Description or aria-describedby for DialogContent` (Radix) ; `SystemModal` ne rend `Description` que si la prop est fournie | console Edge, 3 largeurs | `aria-describedby={undefined}` quand aucune description, ou description du Profil |
+| — | `favicon.ico` 404 et `icon-192.png` du manifeste absent | console Edge | Déjà au périmètre de F-02 (icônes réelles) |
+
+## Prérequis P2-05 réglés pendant F-01
+
+- Point 6 : `index.html` en `lang="fr"` (vérifié dans le navigateur).
+- Point 8 (décision du 2026-11-28) : `createInitialStorage` ne contient plus aucune donnée d'exemple ; un nouveau joueur démarre vide. Les éléments d'exemple déjà présents chez un joueur existant ne sont jamais retirés (test `P2-05 #8`). `P0-05 #14` vérifiait les dates de ces exemples : remplacé par la vérification du stockage vide.
+
+## Doublon Antigravity
+
+`test_f01_player_journey.mjs` (non commité, copie de travail Antigravity) couvrait le même point 1. Ses deux vérifications absentes ici (ÉA gagnés = récompenses réclamées ; badges obtenus en jouant) ont été reprises dans `F-01 #1` ; le fichier a été retiré de la copie de travail (copie de sauvegarde conservée hors dépôt).
 
 ## Limites constatées
 
 - Les dumps V1, V2 et V3 sont **reconstitués** (aucun dump réel disponible dans le dépôt) d'après les formats lus par `migrateV1ToV2` et `migrateV2ToV3`.
-- Le scénario 1 part d'un stockage V3 vide : le premier lancement réel passe par `createInitialStorage`, qui contient encore des données de démonstration (P2-05 point 8, non fait).
 - Deux onglets : simulés avec un `localStorage` et un verrou partagés ; le comportement réel des Web Locks entre onglets relève du volet manuel.
-- Aucun défaut applicatif trouvé : aucune mission corrective ouverte.
+- Volet navigateur : Edge headless seulement (moteur de Chrome) ; Firefox, WebKit (Safari iOS) et appareils tactiles réels non testés.
