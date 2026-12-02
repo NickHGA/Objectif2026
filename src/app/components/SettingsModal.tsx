@@ -4,6 +4,7 @@ import { X, Bell, BellOff, Palette, Check, Settings, Clock } from 'lucide-react'
 import { THEMES } from '../utils/themeUtils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DataSafetyPanel } from './DataSafetyPanel';
+import { formatAppVersion } from '../config/appVersion';
 import type { StorageLoadReport } from '../storage/storageTransaction';
 import type { StorageVersioned } from '../storage/types';
 
@@ -153,6 +154,11 @@ export function SettingsModal({ settings, onSave, onClose, loadReport, onImportD
 
           {/* Sauvegarde des données (P0-05) */}
           <DataSafetyPanel loadReport={loadReport} onImport={onImportData} />
+
+          {/* Version installée (F-02) : permet de vérifier qu'un déploiement est bien arrivé */}
+          <p className="text-[11px] text-muted-foreground text-center font-mono" data-testid="app-version">
+            {formatAppVersion()}
+          </p>
         </div>
 
         <div className="p-6 sm:p-8 bg-muted/30 border-t border-border flex gap-4">
