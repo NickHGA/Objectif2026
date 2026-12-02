@@ -320,11 +320,13 @@ test('P0-05 #14 migration.ts : dates calendaires par défaut en heure locale', (
     assert.equal(v2.goals[0].startDate, '2026-11-29');
     assert.equal(v2.goals[0].endDate, '2026-11-29');
 
+    // P2-05 point 8 (décision du 2026-11-28) : un nouveau joueur démarre vide, sans données d'exemple
     const initial = createInitialStorage();
-    const goal = initial.goals.find(g => g.id === 'goal-1');
-    assert.equal(goal.startDate, '2026-11-29');
-    assert.equal(goal.endDate, addDaysToDateKey('2026-11-29', 7));
-    assert.equal(initial.tasks.find(t => t.id === 'task-1').deadline, '2026-11-29');
+    for (const key of ['goals', 'habits', 'habitLogs', 'tasks', 'projects', 'journalEntries', 'xpEvents', 'badges', 'sessions', 'quests']) {
+      assert.deepEqual(initial[key], [], `${key} non vide dans le stockage initial`);
+    }
+    assert.equal(initial.cosmeticsInventory.auraShards, 0);
+    assert.equal(initial.migration.timestamp, '2026-11-28T23:30:00.000Z');
   } finally {
     globalThis.Date = RealDate;
     process.env.TZ = previousTz;
@@ -341,4 +343,32 @@ test('P0-05 #15 Chaque refus d\'import a un message français dédié (pas le me
     assert.equal(d.severity, 'error', code);
     assert.ok(!d.message.includes(code), `${code} ne doit pas apparaître dans le message`);
   }
+});
+
+test('P2-05 #8 Nouveau joueur vide ; données d\'exemple d\'un joueur existant jamais retirées', () => {
+  // Premier lancement : stockage vide écrit sur disque
+  const first = recoverOrGetInitialStorage();
+  assert.equal(getLastLoadReport().status, 'initialized');
+  assert.deepEqual(first.habits, []);
+  assert.deepEqual(first.projects, []);
+  assert.deepEqual(JSON.parse(env.store.get(STORAGE_KEY)).tasks, []);
+
+  // Joueur existant ayant gardé (ou adopté) les anciens éléments d'exemple : tout est conservé
+  env.reset();
+  const legacy = createInitialStorage();
+  legacy.habits = [{ id: 'habit-1', name: 'Entraînement sportif', domain: 'sport', frequency: 'daily', objective: 45, unit: 'min', color: '#ef4444', linkedGoalIds: ['goal-1'] }];
+  legacy.tasks = [{ id: 'task-1', name: "Finaliser l'interface AURA Dashboard V2", domain: 'tech', completed: false }];
+  legacy.projects = [{ id: 'proj-1', name: 'Objectif 2026 (Aura Dashboard)', description: '', domain: 'tech', status: 'active', technologies: [], objectives: [], tasks: [], progression: 65, startDate: '2026-01-01', createdAt: '2026-01-01T00:00:00.000Z' }];
+  legacy.goals = [{ id: 'goal-1', title: 'Discipline 2026', description: '', domain: 'personal', priority: 'high', type: 'weekly', startDate: '2026-11-01', endDate: '2026-11-08', status: 'active', milestones: [], targetRate: 85 }];
+  legacy.xpEvents = [{ id: 'xp-1', type: 'streak', value: 120, timestamp: '2026-11-01T10:00:00.000Z' }];
+  const raw = JSON.stringify(legacy);
+  env.store.set(STORAGE_KEY, raw);
+  const loaded = recoverOrGetInitialStorage();
+  assert.equal(getLastLoadReport().status, 'ok');
+  assert.deepEqual(loaded.habits, legacy.habits);
+  assert.deepEqual(loaded.tasks, legacy.tasks);
+  assert.deepEqual(loaded.projects, legacy.projects);
+  assert.deepEqual(loaded.goals, legacy.goals);
+  assert.deepEqual(loaded.xpEvents, legacy.xpEvents);
+  assert.equal(env.store.get(STORAGE_KEY), raw, 'stockage existant réécrit au chargement');
 });
