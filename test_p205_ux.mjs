@@ -60,3 +60,13 @@ test('P2-05 nav : une vue du panneau Plus active met le bouton Plus en évidence
   const home = render({ currentView: 'dashboard' });
   assert.doesNotMatch(home, /aria-haspopup="dialog" class="[^"]*text-primary font-bold/);
 });
+
+test('F01-C2 barre latérale (bureau) : les habitudes s\'appellent « Habitudes », plus « Quêtes du Jour »', async () => {
+  const { DashboardSidebar } = await viteServer.ssrLoadModule('./src/app/components/dashboard/DashboardSidebar.tsx');
+  const html = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(DashboardSidebar, { currentView: 'habits', onNavigate() {}, onOpenSettings() {}, onOpenProfile() {} })
+  );
+  assert.match(html, />Habitudes</);
+  assert.doesNotMatch(html, /Quêtes du Jour/);
+  assert.match(html, /Tableau des Quêtes/);
+});

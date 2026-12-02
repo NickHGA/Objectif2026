@@ -272,7 +272,7 @@ export function Dashboard({
       {/* ══════════════════════════════════════════════════════════════════
           SECTION A : EN-TÊTE DU QUARTIER GÉNÉRAL (HUNTER'S HQ)
          ══════════════════════════════════════════════════════════════════ */}
-      <header className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/50">
+      <header className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/50 min-w-0">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[10px] sm:text-xs font-black font-orbitron uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/25">
@@ -293,7 +293,7 @@ export function Dashboard({
         </div>
 
         {/* Accès rapides discrets */}
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto min-w-0">
           <SystemButton
             variant="ghost"
             size="sm"
@@ -331,11 +331,11 @@ export function Dashboard({
          ══════════════════════════════════════════════════════════════════ */}
       <section aria-label="Télémétrie opérationnelle" className="space-y-3">
         {/* Barre compacte d'état de combat / discipline */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {/* 1. Rang & Niveau (compact) */}
           <div className="p-3 rounded-xl bg-card border border-border/60 shadow-xs flex items-center justify-between">
             <div className="min-w-0">
-              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block truncate">
+              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block leading-tight break-words">
                 Niveau Chasseur
               </span>
               <span className="text-base sm:text-lg font-black font-orbitron text-foreground">
@@ -350,7 +350,7 @@ export function Dashboard({
           {/* 2. XP acquis aujourd'hui */}
           <div className="p-3 rounded-xl bg-card border border-border/60 shadow-xs flex items-center justify-between">
             <div className="min-w-0">
-              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block truncate">
+              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block leading-tight break-words">
                 Gain du Jour
               </span>
               <span className="text-base sm:text-lg font-black font-orbitron text-amber-400 tabular-nums">
@@ -362,11 +362,11 @@ export function Dashboard({
             </div>
           </div>
 
-          {/* 3. Quêtes du jour */}
+          {/* 3. Habitudes du jour */}
           <div className="p-3 rounded-xl bg-card border border-border/60 shadow-xs flex items-center justify-between">
             <div className="min-w-0">
-              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block truncate">
-                Quêtes du Jour
+              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block leading-tight break-words">
+                Habitudes du jour
               </span>
               <span className="text-base sm:text-lg font-black font-orbitron text-foreground tabular-nums">
                 {completedScheduledHabits.length}/{scheduledHabitsToday.length}
@@ -380,7 +380,7 @@ export function Dashboard({
           {/* 4. Missions en attente */}
           <div className="p-3 rounded-xl bg-card border border-border/60 shadow-xs flex items-center justify-between">
             <div className="min-w-0">
-              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block truncate">
+              <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block leading-tight break-words">
                 Missions Actives
               </span>
               <span className="text-base sm:text-lg font-black font-orbitron text-foreground tabular-nums">
@@ -554,12 +554,12 @@ export function Dashboard({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          SECTION C : QUÊTES QUOTIDIENNES (HABITUDES DU JOUR)
+          SECTION C : HABITUDES DU JOUR
          ══════════════════════════════════════════════════════════════════ */}
       <SystemPanel
         variant="purple"
         icon={<Flame className="w-4 h-4 text-purple-400" />}
-        title="Quêtes Quotidiennes"
+        title="Habitudes du jour"
         subtitle="PILIERS DE DISCIPLINE & ROUTINE DU JOUR"
         badge={`${completedScheduledHabits.length}/${scheduledHabitsToday.length}`}
         action={
@@ -574,7 +574,7 @@ export function Dashboard({
         }
       >
         <div className="space-y-4">
-          {/* Jauge globale d'accomplissement des quêtes quotidiennes */}
+          {/* Jauge globale d'accomplissement des habitudes du jour */}
           {scheduledHabitsToday.length > 0 && (
             <div className="space-y-1.5 pb-2 border-b border-border/40">
               <div className="flex items-center justify-between text-xs">
@@ -591,17 +591,17 @@ export function Dashboard({
                 variant="purple"
                 size="md"
                 showValue={false}
-                aria-label="Taux de complétion des quêtes quotidiennes"
+                aria-label="Taux de complétion des habitudes du jour"
               />
             </div>
           )}
 
-          {/* Liste des quêtes (habitudes) */}
+          {/* Liste des habitudes */}
           {displayedHabits.length === 0 ? (
             <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border/60 bg-muted/20 space-y-2">
               <Flame className="w-8 h-8 mx-auto text-muted-foreground/40" />
               <p className="text-xs font-bold text-foreground">
-                Aucune quête quotidienne programmée
+                Aucune habitude programmée
               </p>
               <p className="text-[11px] text-muted-foreground">
                 Définissez vos habitudes pour forger votre discipline et gagner de l'XP.
@@ -1147,7 +1147,7 @@ export function Dashboard({
                 <span className="text-[10px] font-black font-orbitron uppercase tracking-wider text-muted-foreground block">
                   RAPPORT QUOTIDIEN DU CHASSEUR
                 </span>
-                <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+                <p className="text-xs sm:text-sm font-bold text-foreground break-words">
                   {todayJournal
                     ? `Rapport validé (Humeur : ${todayJournal.mood || 'Serein'})`
                     : 'Rédiger le rapport de mission du jour (+20 XP)'}

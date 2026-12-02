@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (410 tests au 2026-12-01 après P2-04 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (422 tests au 2026-12-03 après F-01 et ses corrections F01-C1 à C3 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -79,6 +79,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 - Les données du joueur ne vivent que dans son navigateur : toute perte est définitive.
 - Aucune migration destructive ; toute migration est testée (V1 → V2 → V3 existantes) et précédée d'un backup.
+- Nouveau joueur (P2-05 point 8, décision du 2026-11-28) : `createInitialStorage` est vide, sans données d'exemple ; les anciens éléments d'exemple présents chez un joueur existant ne sont jamais retirés.
 - Ne jamais transformer une erreur de validation en écran vide : préférer un mode dégradé et conserver les données (mission P0-05).
 - Toute nouvelle règle dans `validateStorageInvariants` s'applique aussi au chargement : vérifier qu'aucune donnée existante ne peut la violer.
 - Ne jamais avaler une erreur de mutation en silence.
