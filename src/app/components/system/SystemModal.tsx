@@ -96,6 +96,8 @@ export function SystemModal({
 
         {/* Contenu de la Modale */}
         <DialogPrimitive.Content
+          // Sans description, Radix exige aria-describedby={undefined} explicite (sinon avertissement console)
+          {...(description ? {} : { 'aria-describedby': undefined })}
           onEscapeKeyDown={(e) => {
             if (!closeOnEscape) {
               e.preventDefault();

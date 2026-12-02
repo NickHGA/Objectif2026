@@ -272,7 +272,7 @@ export function Dashboard({
       {/* ══════════════════════════════════════════════════════════════════
           SECTION A : EN-TÊTE DU QUARTIER GÉNÉRAL (HUNTER'S HQ)
          ══════════════════════════════════════════════════════════════════ */}
-      <header className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/50">
+      <header className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/50 min-w-0">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[10px] sm:text-xs font-black font-orbitron uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/25">
@@ -293,7 +293,7 @@ export function Dashboard({
         </div>
 
         {/* Accès rapides discrets */}
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto min-w-0">
           <SystemButton
             variant="ghost"
             size="sm"
@@ -362,11 +362,11 @@ export function Dashboard({
             </div>
           </div>
 
-          {/* 3. Quêtes du jour */}
+          {/* 3. Habitudes du jour */}
           <div className="p-3 rounded-xl bg-card border border-border/60 shadow-xs flex items-center justify-between">
             <div className="min-w-0">
               <span className="text-[10px] font-bold font-orbitron uppercase tracking-wider text-muted-foreground block truncate">
-                Quêtes du Jour
+                Habitudes du jour
               </span>
               <span className="text-base sm:text-lg font-black font-orbitron text-foreground tabular-nums">
                 {completedScheduledHabits.length}/{scheduledHabitsToday.length}

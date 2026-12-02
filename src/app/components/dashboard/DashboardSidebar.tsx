@@ -47,7 +47,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'habits',
-    label: 'Quêtes du Jour',
+    label: 'Habitudes',
     sublabel: 'Entraînement',
     icon: Flame,
   },
