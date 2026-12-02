@@ -39,6 +39,8 @@ const send = (method, params = {}) => new Promise(r => { const i = ++id; pending
 const evaluate = async expr => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+// Le service worker (cache-first, F-02) servirait un index.html périmé après une reconstruction : on le contourne.
+await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true });
 
 const clickExpr = labels => `(() => {
   const wants = ${JSON.stringify([].concat(labels))};
@@ -54,7 +56,10 @@ const clickExpr = labels => `(() => {
 const metrics = `(() => ({ lang: document.documentElement.lang, w: innerWidth,
   sw: document.documentElement.scrollWidth, bodySw: document.body.scrollWidth,
   overflow: [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1 && getComputedStyle(e).position !== 'fixed'; }).slice(0, 5).map(e => e.tagName + '.' + String(e.className).slice(0, 60)),
-  heading: (document.querySelector('h1, h2')?.textContent || '').trim().slice(0, 60) }))()`;
+  heading: (document.querySelector('h1, h2')?.textContent || '').trim().slice(0, 60),
+  // Champs de saisie écrasés (moins de 80 px de large) et textes tronqués par ellipse
+  narrowInputs: [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width < 80; }).length,
+  truncated: [...document.querySelectorAll('main *, [aria-label="Télémétrie opérationnelle"] *')].filter(e => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1).slice(0, 5).map(e => e.textContent.trim().slice(0, 30)) }))()`;
 
 // Libellés mobiles puis libellés de la barre latérale (bureau)
 const VIEWS = [
@@ -92,5 +97,5 @@ for (const [w, h, mobile] of sizes) {
   }
 }
 writeFileSync(join(outDir, 'report.json'), JSON.stringify({ report, allEvents: events }, null, 2));
-for (const r of report) console.log(`${r.width}px ${r.view.padEnd(10)} clic=${r.clicked} lang=${r.lang} innerW=${r.w} scrollW=${r.sw} hscroll=${r.hScroll} ${r.overflow.length ? 'déborde:' + r.overflow.join(',') : ''} events=${r.newEvents.length} ${r.newEvents.map(e => e.kind + ':' + e.text).join(' | ')}`);
+for (const r of report) console.log(`${r.width}px ${r.view.padEnd(10)} clic=${r.clicked} lang=${r.lang} innerW=${r.w} scrollW=${r.sw} hscroll=${r.hScroll} champsEcrases=${r.narrowInputs} tronques=${JSON.stringify(r.truncated)} ${r.overflow.length ? 'déborde:' + r.overflow.join(',') : ''} events=${r.newEvents.length} ${r.newEvents.map(e => e.kind + ':' + e.text).join(' | ')}`);
 ws.close(); edge.kill(); process.exit(0);

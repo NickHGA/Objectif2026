@@ -86,8 +86,8 @@ export function FocusSessionPanel({ onComplete }: FocusSessionPanelProps) {
   if (!running) {
     return (
       <SystemPanel title="Session de focus" subtitle="Concentration" icon={<Timer className="w-5 h-5" aria-hidden="true" />}>
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-          <label className="space-y-1 text-xs font-bold text-[#94A3B8]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <label className="block space-y-1 text-xs font-bold text-[#94A3B8] sm:flex-1 sm:min-w-[12rem]">
             <span>Sujet</span>
             <input
               value={title}
@@ -97,7 +97,7 @@ export function FocusSessionPanel({ onComplete }: FocusSessionPanelProps) {
               className="w-full rounded-xl border border-[#334155] bg-[#0B1020] px-3 py-2 text-sm text-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]"
             />
           </label>
-          <label className="space-y-1 text-xs font-bold text-[#94A3B8]">
+          <label className="block space-y-1 text-xs font-bold text-[#94A3B8] sm:min-w-[10rem]">
             <span>Domaine</span>
             <select
               value={domain}

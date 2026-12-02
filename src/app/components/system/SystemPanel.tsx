@@ -107,12 +107,12 @@ export const SystemPanel = React.forwardRef<HTMLDivElement, SystemPanelProps>(
         {(title || icon || badge || action) && (
           <div
             className={cn(
-              'px-5 py-4 border-b flex items-center justify-between gap-3 select-none',
+              'px-5 py-4 border-b flex flex-wrap items-center justify-between gap-x-3 gap-y-2 select-none',
               v.headerBorder,
               'bg-card/70 backdrop-blur-md'
             )}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1 basis-40">
               {icon && (
                 <div
                   className={cn(
@@ -124,11 +124,11 @@ export const SystemPanel = React.forwardRef<HTMLDivElement, SystemPanelProps>(
                 </div>
               )}
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {title && (
                     <h3
                       className={cn(
-                        'text-sm font-black tracking-wider uppercase font-orbitron truncate',
+                        'text-sm font-black tracking-wider uppercase font-orbitron break-words',
                         v.accentText
                       )}
                     >
@@ -142,14 +142,14 @@ export const SystemPanel = React.forwardRef<HTMLDivElement, SystemPanelProps>(
                   )}
                 </div>
                 {subtitle && (
-                  <p className="text-[11px] text-muted-foreground font-inter truncate mt-0.5">
+                  <p className="text-[11px] text-muted-foreground font-inter break-words mt-0.5">
                     {subtitle}
                   </p>
                 )}
               </div>
             </div>
 
-            {action && <div className="shrink-0">{action}</div>}
+            {action && <div className="shrink-0 ml-auto">{action}</div>}
           </div>
         )}
 
