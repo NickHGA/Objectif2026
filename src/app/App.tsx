@@ -123,7 +123,7 @@ export default function App() {
           if (Notification.permission === 'granted') {
             new Notification('AURA', {
               body: "Taf fort pour booster ton aura ! N'oublie pas tes piliers de discipline. 💪",
-              icon: '/icon.png',
+              icon: '/icon-192.png',
             });
           }
         }
