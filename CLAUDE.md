@@ -18,7 +18,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 
 ## Commandes
 
-- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (422 tests au 2026-12-03 après F-01 et ses corrections F01-C1 à C3 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
+- `npm test` — tous les runners `test_*.mjs` (node:test). État de référence : 0 échec (437 tests au 2026-12-03 après F-02 ; détail dans `docs/TEST_BASELINE.md`). Tout échec est une régression : aucune mission ne se clôt avec `npm test` rouge.
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run build` — `vite build`.
 
@@ -64,6 +64,7 @@ Bilan de référence des tests : `docs/TEST_BASELINE.md`.
 - Barre mobile (P2-05) : 6 boutons sans défilement (Accueil, Quêtes, Habitudes, Tâches, Profil, Plus) ; le panneau « Plus » regroupe Projets, Stats, Calendrier, Boutique, Réglages. Cibles tactiles ≥ 44 px, `aria-current` sur la vue active, Échap ferme le panneau.
 - Calendrier (P2-03) : `utils/calendarModel.ts` (fonction pure, testée) lit les collections V3 et range chaque élément sur son jour local : habitudes faites (`HabitLog.date`, décochées ignorées), tâches avec échéance seulement (jour de l'échéance, plus jour local de `completedAt` s'il diffère), journal, quêtes quotidiennes (jour local de `acceptedAtUtc` puis un jour par report `rolloverCount`), sessions (jour local de `startTime`). Grille du lundi, arithmétique en jours calendaires. `CalendarView` et `DayDetailModal` reçoivent `data: CalendarInput`.
 - Badges (P2-04, décisions du 2026-12-01) : conditions évaluées sur les données V3 par `evaluateBadgeConditions` (`utils/badgeUtils.ts`) ; `awardBadges` est appliqué dans la transaction de l'action déclencheuse (habitude, tâche, journal, création d'habitude, création d'objectif) et notifié après succès disque (file `BadgeNotification`). Un type possédé n'est jamais réattribué, badges V1 conservés tels quels, id `badge-<type>`. Aucun badge ne crédite d'XP. `chasseur_penalites` n'est plus attribué (A6) mais reste affiché s'il est possédé ; les types de domaine (`tech_beginner`…) sont hors périmètre, jamais attribués. Séries = plus longue série de jours locaux avec une action validée ; « jour parfait » = toutes les habitudes quotidiennes faites.
+- Livraison (F-02) : `/sw.js` généré au build depuis `src/pwa/service-worker.js` (`scripts/aura-build.mjs`), cache `aura-<version>-<commit>` ; page en réseau d'abord, fichiers à empreinte en cache d'abord, anciens caches supprimés ; nouvelle version proposée au joueur (« Mettre à jour »), jamais imposée ; service worker absent en développement. Version affichée dans les Réglages. Déploiement : `docs/DEPLOIEMENT.md`.
 - Chargement (P3-01) : vues secondaires (Boutique, Statistiques, Calendrier) et modales chargées par `React.lazy` dans `App.tsx` ; React, Framer Motion et Radix en chunks séparés (`vite.config.ts`).
 
 ### Divers
