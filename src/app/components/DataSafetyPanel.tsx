@@ -13,6 +13,7 @@ import {
   type StorageImportSummary,
 } from '../storage/storageBackup';
 import { describeStorageError } from '../utils/storageErrors';
+import { SystemButton } from './system';
 
 interface DataSafetyPanelProps {
   loadReport: StorageLoadReport;
@@ -30,7 +31,7 @@ const formatSize = (chars: number) =>
   chars < 1024 ? `${chars} o` : `${(chars / 1024).toFixed(chars < 10240 ? 1 : 0)} Ko`;
 
 /**
- * Section « Mes données » des paramètres (P0-05) : export, import validé avec aperçu et confirmation,
+ * Contenu de la section « Mes données » des paramètres (P0-05) : export, import validé avec aperçu et confirmation,
  * état des copies de sécurité. Aucune purge automatique.
  */
 export function DataSafetyPanel({ loadReport, onImport }: DataSafetyPanelProps) {
@@ -102,110 +103,103 @@ export function DataSafetyPanel({ loadReport, onImport }: DataSafetyPanelProps) 
   const s = pending?.summary;
 
   return (
-    <section className="space-y-4" aria-labelledby="data-safety-title">
-      <h3 id="data-safety-title" className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">
-        Mes données
-      </h3>
-
-      <div className="rounded-3xl border-2 border-border bg-muted/30 p-5 space-y-4">
-        <div className="flex items-start gap-3">
-          {loadReport.status === 'degraded' ? (
-            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
-          ) : (
-            <ShieldCheck className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-          )}
-          <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-            Tes données ne sont enregistrées que dans ce navigateur. Exporte régulièrement une sauvegarde pour ne rien perdre.
-            {loadReport.status === 'degraded' && ' Mode lecture seule : importer une sauvegarde valide permet de repartir d\'un état sain.'}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-foreground px-4 py-3 text-xs font-black uppercase tracking-widest text-background transition-all active:scale-95"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Exporter
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-border px-4 py-3 text-xs font-black uppercase tracking-widest text-foreground transition-all hover:bg-muted active:scale-95"
-          >
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            Importer
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            aria-label="Choisir un fichier de sauvegarde à importer"
-            onChange={(e) => handleFileChosen(e.target.files?.[0])}
-          />
-        </div>
-
-        {importError && (
-          <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-xs font-bold text-destructive">
-            Fichier refusé : {describeStorageError(importError).message} <span className="opacity-70">({importError.split(':')[0]})</span>
-          </div>
+    <div className="space-y-3">
+      <div
+        className={
+          loadReport.status === 'degraded'
+            ? 'flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3'
+            : 'flex items-start gap-3 rounded-xl border border-[#1E293B] bg-[#0D1020]/60 p-3'
+        }
+      >
+        {loadReport.status === 'degraded' ? (
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+        ) : (
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
         )}
-
-        {pending && s && (
-          <div className="space-y-3 rounded-2xl border-2 border-primary/30 bg-primary/5 p-4">
-            <p className="text-xs font-black uppercase tracking-wide">Aperçu de « {pending.fileName} »</p>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-bold text-muted-foreground">
-              <li>Habitudes : {s.habits}</li>
-              <li>Validations : {s.habitLogs}</li>
-              <li>Tâches : {s.tasks}</li>
-              <li>Projets : {s.projects}</li>
-              <li>Journal : {s.journalEntries}</li>
-              <li>XP total : {s.totalXp}</li>
-              <li>Quêtes : {s.quests + s.archivedQuests}</li>
-              <li>Éclats d'Aura : {s.auraShards}</li>
-            </ul>
-            {pending.migratedFromV2 && (
-              <p className="text-xs font-bold text-muted-foreground">Sauvegarde d'une ancienne version : elle sera convertie automatiquement.</p>
-            )}
-            <p className="text-xs font-bold text-amber-500">
-              Tes données actuelles seront remplacées. Elles seront d'abord conservées en copie de sécurité dans ce navigateur.
-            </p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => { setPending(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                className="flex-1 rounded-2xl border-2 border-border py-3 text-xs font-black uppercase tracking-widest text-muted-foreground transition-all hover:bg-muted disabled:opacity-50"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleConfirmImport}
-                className="flex-1 rounded-2xl bg-primary py-3 text-xs font-black uppercase tracking-widest text-primary-foreground transition-all active:scale-95 disabled:opacity-50"
-              >
-                {busy ? 'Import…' : 'Remplacer mes données'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {(quarantines.length > 0 || preImports.length > 0) && (
-          <div className="space-y-1 text-xs font-bold text-muted-foreground">
-            {quarantines.length > 0 && (
-              <p>
-                {quarantines.length} copie(s) de données illisibles conservée(s) ({formatSize(quarantineSize)}), jamais supprimée(s) automatiquement.
-              </p>
-            )}
-            {preImports.length > 0 && (
-              <p>{preImports.length} copie(s) de sécurité d'avant import conservée(s).</p>
-            )}
-          </div>
-        )}
+        <p className="text-xs leading-relaxed text-[#94A3B8]">
+          Tes données ne sont enregistrées que dans ce navigateur. Exporte régulièrement une sauvegarde pour ne rien perdre.
+          {loadReport.status === 'degraded' && ' Mode lecture seule : importer une sauvegarde valide permet de repartir d’un état sain.'}
+        </p>
       </div>
-    </section>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <SystemButton variant="secondary" size="lg" onClick={handleExport} leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}>
+          Exporter
+        </SystemButton>
+        <SystemButton variant="secondary" size="lg" onClick={() => fileInputRef.current?.click()} leftIcon={<Upload className="h-4 w-4" aria-hidden="true" />}>
+          Importer
+        </SystemButton>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          aria-label="Choisir un fichier de sauvegarde à importer"
+          onChange={(e) => handleFileChosen(e.target.files?.[0])}
+        />
+      </div>
+
+      {importError && (
+        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+          Fichier refusé : {describeStorageError(importError).message} <span className="opacity-70">({importError.split(':')[0]})</span>
+        </div>
+      )}
+
+      {pending && s && (
+        <div className="space-y-3 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/5 p-4">
+          <p className="font-orbitron text-[11px] font-black uppercase tracking-wider text-[#00E5FF]">Aperçu de « {pending.fileName} »</p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+            {([
+              ['Habitudes', s.habits],
+              ['Validations', s.habitLogs],
+              ['Tâches', s.tasks],
+              ['Projets', s.projects],
+              ['Journal', s.journalEntries],
+              ['XP total', s.totalXp],
+              ['Quêtes', s.quests + s.archivedQuests],
+              ["Éclats d'Aura", s.auraShards],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-2 border-b border-white/5 pb-1">
+                <dt className="text-[#94A3B8]">{label}</dt>
+                <dd className="font-bold tabular-nums text-[#F8FAFC]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {pending.migratedFromV2 && (
+            <p className="text-xs text-[#94A3B8]">Sauvegarde d'une ancienne version : elle sera convertie automatiquement.</p>
+          )}
+          <p className="flex items-start gap-2 text-xs font-bold text-amber-400">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Tes données actuelles seront remplacées. Elles seront d'abord conservées en copie de sécurité dans ce navigateur.
+          </p>
+          <div className="flex gap-2">
+            <SystemButton
+              variant="ghost"
+              disabled={busy}
+              onClick={() => { setPending(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
+              className="flex-1"
+            >
+              Annuler
+            </SystemButton>
+            <SystemButton variant="danger" loading={busy} onClick={handleConfirmImport} className="flex-1">
+              {busy ? 'Import…' : 'Remplacer mes données'}
+            </SystemButton>
+          </div>
+        </div>
+      )}
+
+      {(quarantines.length > 0 || preImports.length > 0) && (
+        <div className="space-y-1 text-[11px] text-[#64748B]">
+          {quarantines.length > 0 && (
+            <p>
+              {quarantines.length} copie(s) de données illisibles conservée(s) ({formatSize(quarantineSize)}), jamais supprimée(s) automatiquement.
+            </p>
+          )}
+          {preImports.length > 0 && (
+            <p>{preImports.length} copie(s) de sécurité d'avant import conservée(s).</p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

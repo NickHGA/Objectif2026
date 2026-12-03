@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AppSettings, Theme } from '../types';
-import { X, Bell, BellOff, Palette, Check, Settings, Clock } from 'lucide-react';
+import { X, Bell, BellOff, Palette, Check, Settings, Clock, Database } from 'lucide-react';
 import { THEMES } from '../utils/themeUtils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DataSafetyPanel } from './DataSafetyPanel';
 import { formatAppVersion } from '../config/appVersion';
+import { SystemButton } from './system';
+import { cn } from './ui/utils';
 import type { StorageLoadReport } from '../storage/storageTransaction';
 import type { StorageVersioned } from '../storage/types';
 
@@ -16,6 +18,26 @@ interface SettingsModalProps {
   onImportData: (storage: StorageVersioned) => Promise<{ success: boolean; error?: string }>;
 }
 
+/** Titre de section des réglages : icône + libellé Orbitron, avec description optionnelle. */
+export function SettingsSection({ icon, title, description, id, children }: {
+  icon: ReactNode; title: string; description?: string; id?: string; children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3" aria-labelledby={id}>
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#00E5FF]/25 bg-[#00E5FF]/10 text-[#00E5FF]">
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h3 id={id} className="font-orbitron text-xs font-black uppercase tracking-wider text-[#E2E8F0]">{title}</h3>
+          {description && <p className="mt-0.5 text-xs text-[#94A3B8]">{description}</p>}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function SettingsModal({ settings, onSave, onClose, loadReport, onImportData }: SettingsModalProps) {
   const [localSettings, setLocalSettings] = useState(settings);
 
@@ -23,6 +45,13 @@ export function SettingsModal({ settings, onSave, onClose, loadReport, onImportD
     onSave(localSettings);
     onClose();
   };
+
+  // Échap ferme la fenêtre sans enregistrer
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const requestNotificationPermission = async () => {
     if ('Notification' in window) {
@@ -33,150 +62,185 @@ export function SettingsModal({ settings, onSave, onClose, loadReport, onImportD
     }
   };
 
+  const notificationsOn = !!localSettings.notifications;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="absolute inset-0 bg-background/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-[#070912]/80 backdrop-blur-md"
       />
 
       <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="relative w-full max-w-lg bg-card border border-border rounded-[2.5rem] shadow-2xl overflow-hidden glass-effect"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 24 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+        className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-[rgba(56,189,248,0.25)] bg-gradient-to-b from-[#121629]/98 via-[#0D1020]/98 to-[#070912]/99 text-[#F8FAFC] shadow-[0_0_40px_rgba(0,0,0,0.85),0_0_24px_rgba(0,229,255,0.12)] sm:max-w-xl sm:rounded-2xl"
       >
-        <div className="p-6 sm:p-8 border-b border-border flex items-center justify-between bg-muted/30">
+        {/* Ligne néon supérieure et repères d'angles (style System) */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5FF]/60 to-transparent" />
+        <div className="pointer-events-none absolute left-2 top-2 h-1.5 w-1.5 rounded-full bg-[#00E5FF] opacity-60" />
+        <div className="pointer-events-none absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#00E5FF] opacity-60" />
+
+        {/* En-tête */}
+        <div className="flex items-center justify-between gap-3 border-b border-[rgba(56,189,248,0.18)] bg-[#121629]/60 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-primary/10 text-primary">
-              <Settings className="w-6 h-6" />
+            <div className="rounded-lg border border-white/10 bg-[#070912]/80 p-2 text-[#00E5FF]">
+              <Settings className="h-5 w-5" />
             </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight">Paramètres</h2>
+            <div>
+              <h2 id="settings-title" className="font-orbitron text-base font-black uppercase tracking-wider text-[#00E5FF]">Paramètres</h2>
+              <p className="text-xs text-[#94A3B8]">Apparence, rappels et sauvegarde</p>
+            </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2.5 rounded-2xl hover:bg-muted text-muted-foreground transition-all active:scale-95"
+            aria-label="Fermer les paramètres"
+            className="rounded-lg p-2 text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]"
           >
-            <X className="w-6 h-6" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 sm:p-8 space-y-8 sm:space-y-10 max-h-[70vh] overflow-y-auto">
-          {/* Theme Section */}
-          <section className="space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Ambiance & Style</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              {(Object.entries(THEMES) as [Theme, typeof THEMES[Theme]][]).map(([key, theme]) => (
-                <button
-                  key={key}
-                  onClick={() => setLocalSettings({ ...localSettings, theme: key })}
-                  className={`relative p-4 rounded-2xl border-2 transition-all group ${localSettings.theme === key
-                    ? 'border-primary bg-primary/5 ring-4 ring-primary/5 shadow-md'
-                    : 'border-border bg-card hover:border-primary/30'
-                    }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex -space-x-2">
-                      <div className="w-4 h-10 rounded-full border-2 border-background shadow-sm" style={{ backgroundColor: theme.primary }} />
-                      <div className="w-4 h-10 rounded-full border-2 border-background shadow-sm" style={{ backgroundColor: theme.secondary }} />
-                    </div>
-                    <span className={`text-sm font-black tracking-tight ${localSettings.theme === key ? 'text-primary' : 'text-foreground'}`}>
+        {/* Corps */}
+        <div className="flex-1 space-y-7 overflow-y-auto px-5 py-6 sm:px-6">
+          {/* Thème */}
+          <SettingsSection id="settings-theme" icon={<Palette className="h-4 w-4" />} title="Thème" description="L'ambiance visuelle de l'application.">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-labelledby="settings-theme">
+              {(Object.entries(THEMES) as [Theme, typeof THEMES[Theme]][]).map(([key, theme]) => {
+                const selected = localSettings.theme === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setLocalSettings({ ...localSettings, theme: key })}
+                    className={cn(
+                      'group flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]',
+                      selected
+                        ? 'border-[#00E5FF]/70 bg-[#00E5FF]/10 shadow-[0_0_16px_rgba(0,229,255,0.15)]'
+                        : 'border-[#1E293B] bg-[#0D1020]/60 hover:border-[#00E5FF]/30'
+                    )}
+                  >
+                    {/* Aperçu miniature : fond + couleurs principale et secondaire */}
+                    <span
+                      className="relative flex h-10 w-14 shrink-0 items-end gap-1 overflow-hidden rounded-lg border border-white/10 p-1.5"
+                      style={{ background: theme.background }}
+                      aria-hidden="true"
+                    >
+                      <span className="h-full w-2 rounded-sm" style={{ backgroundColor: theme.primary }} />
+                      <span className="h-2/3 w-2 rounded-sm" style={{ backgroundColor: theme.secondary }} />
+                      <span className="h-1/3 w-2 rounded-sm" style={{ backgroundColor: theme.accent }} />
+                    </span>
+                    <span className={cn('flex-1 text-sm font-bold leading-tight', selected ? 'text-[#F8FAFC]' : 'text-[#CBD5E1]')}>
                       {theme.name}
                     </span>
-                  </div>
-                  {localSettings.theme === key && (
-                    <motion.div
-                      layoutId="activeTheme"
-                      className="absolute -top-2 -right-2 w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center shadow-lg"
+                    <span
+                      className={cn(
+                        'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                        selected ? 'border-[#00E5FF] bg-[#00E5FF] text-[#070912]' : 'border-[#334155]'
+                      )}
                     >
-                      <Check className="w-3.5 h-3.5" />
-                    </motion.div>
-                  )}
-                </button>
-              ))}
+                      {selected && <Check className="h-3 w-3" strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </section>
+          </SettingsSection>
 
-          {/* Notifications Section */}
-          <section className="space-y-5">
-            <div className={`flex items-center justify-between p-5 rounded-3xl border-2 transition-all ${localSettings.notifications ? 'border-primary/20 bg-primary/5' : 'border-border bg-muted/30'}`}>
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-2xl transition-colors ${localSettings.notifications ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'}`}>
-                  {localSettings.notifications ? <Bell className="w-6 h-6" /> : <BellOff className="w-6 h-6" />}
-                </div>
+          <div className="h-px bg-gradient-to-r from-transparent via-[rgba(56,189,248,0.25)] to-transparent" />
+
+          {/* Notifications */}
+          <SettingsSection id="settings-notif" icon={notificationsOn ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />} title="Notifications" description="Un rappel quotidien pour garder ta série.">
+            <div className="rounded-xl border border-[#1E293B] bg-[#0D1020]/60">
+              <div className="flex items-center justify-between gap-4 p-4">
                 <div>
-                  <p className="font-black text-sm uppercase tracking-tight">Notifications</p>
-                  <p className="text-xs font-bold text-muted-foreground">Rappels quotidiens</p>
+                  <p className="text-sm font-bold text-[#F8FAFC]">Rappels quotidiens</p>
+                  <p className="text-xs text-[#94A3B8]">{notificationsOn ? 'Activés' : 'Désactivés'}</p>
                 </div>
-              </div>
-              <button
-                onClick={() => {
-                  if (!localSettings.notifications) {
-                    requestNotificationPermission();
-                  } else {
-                    setLocalSettings({ ...localSettings, notifications: false });
-                  }
-                }}
-                className={`relative w-14 h-8 rounded-full transition-all duration-300 ${localSettings.notifications ? 'bg-primary' : 'bg-muted-foreground/30'}`}
-              >
-                <motion.div
-                  animate={{ x: localSettings.notifications ? 26 : 4 }}
-                  className="absolute top-1 w-6 h-6 bg-white rounded-full shadow-md"
-                />
-              </button>
-            </div>
-
-            <AnimatePresence>
-              {localSettings.notifications && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="space-y-2 px-1"
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={notificationsOn}
+                  aria-label="Rappels quotidiens"
+                  onClick={() => {
+                    if (!notificationsOn) {
+                      requestNotificationPermission();
+                    } else {
+                      setLocalSettings({ ...localSettings, notifications: false });
+                    }
+                  }}
+                  className={cn(
+                    'relative h-7 w-12 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]',
+                    notificationsOn ? 'border-[#00E5FF]/60 bg-[#00E5FF]/80 shadow-[0_0_12px_rgba(0,229,255,0.35)]' : 'border-[#334155] bg-[#1E293B]'
+                  )}
                 >
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-2">Heure de notification</label>
-                  <div className="relative">
-                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                      type="time"
-                      value={localSettings.notificationTime || '20:00'}
-                      onChange={(e) => setLocalSettings({ ...localSettings, notificationTime: e.target.value })}
-                      className="w-full pl-12 pr-4 py-4 bg-muted border border-border rounded-2xl font-black text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
-                    />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </section>
+                  <motion.span
+                    animate={{ x: notificationsOn ? 22 : 2 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute left-0 top-[3px] h-5 w-5 rounded-full bg-white shadow-md"
+                  />
+                </button>
+              </div>
+
+              <AnimatePresence initial={false}>
+                {notificationsOn && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <label className="flex items-center justify-between gap-4 border-t border-[#1E293B] p-4">
+                      <span className="flex items-center gap-2 text-sm text-[#CBD5E1]">
+                        <Clock className="h-4 w-4 text-[#94A3B8]" /> Heure du rappel
+                      </span>
+                      <input
+                        type="time"
+                        value={localSettings.notificationTime || '20:00'}
+                        onChange={(e) => setLocalSettings({ ...localSettings, notificationTime: e.target.value })}
+                        className="rounded-lg border border-[#334155] bg-[#070912] px-3 py-2 font-orbitron text-sm font-bold text-[#F8FAFC] [color-scheme:dark] focus:border-[#00E5FF]/60 focus:outline-none focus:ring-2 focus:ring-[#00E5FF]/20"
+                      />
+                    </label>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </SettingsSection>
+
+          <div className="h-px bg-gradient-to-r from-transparent via-[rgba(56,189,248,0.25)] to-transparent" />
 
           {/* Sauvegarde des données (P0-05) */}
-          <DataSafetyPanel loadReport={loadReport} onImport={onImportData} />
-
-          {/* Version installée (F-02) : permet de vérifier qu'un déploiement est bien arrivé */}
-          <p className="text-[11px] text-muted-foreground text-center font-mono" data-testid="app-version">
-            {formatAppVersion()}
-          </p>
+          <SettingsSection id="data-safety-title" icon={<Database className="h-4 w-4" />} title="Mes données" description="Exporte ou restaure ta progression.">
+            <DataSafetyPanel loadReport={loadReport} onImport={onImportData} />
+          </SettingsSection>
         </div>
 
-        <div className="p-6 sm:p-8 bg-muted/30 border-t border-border flex gap-4">
-          <button
-            onClick={onClose}
-            className="flex-1 py-4 border-2 border-border rounded-2xl font-black uppercase text-xs tracking-widest text-muted-foreground hover:bg-muted transition-all active:scale-95"
-          >
-            Annuler
-          </button>
-          <button
-            onClick={handleSave}
-            className="flex-1 py-4 bg-foreground text-background font-black uppercase text-xs tracking-widest rounded-2xl shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
-          >
-            Enregistrer
-          </button>
+        {/* Pied : version installée (F-02) + actions */}
+        <div className="flex flex-col-reverse gap-3 border-t border-[rgba(56,189,248,0.18)] bg-[#0D1020]/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="text-center font-mono text-[10px] text-[#64748B] sm:text-left" data-testid="app-version">
+            {formatAppVersion()}
+          </p>
+          <div className="flex gap-2">
+            <SystemButton variant="ghost" size="lg" onClick={onClose} className="flex-1 sm:flex-none">
+              Annuler
+            </SystemButton>
+            <SystemButton variant="primary" size="lg" onClick={handleSave} className="flex-1 sm:flex-none">
+              Enregistrer
+            </SystemButton>
+          </div>
         </div>
       </motion.div>
     </div>
   );
 }
-
